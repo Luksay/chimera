@@ -97,3 +97,32 @@ func _lab_to_rgb(lab: Vector3) -> Vector3:
 	var g := clampf(x * -0.9689 + y *  1.8758 + z *  0.0415, 0.0, 1.0)
 	var b := clampf(x *  0.0557 + y * -0.2040 + z *  1.0570, 0.0, 1.0)
 	return Vector3(pow(r, 1.0/2.2), pow(g, 1.0/2.2), pow(b, 1.0/2.2))
+
+# 5. Обводка непрозрачных пикселей слоя (Stroke)
+func apply_stroke(layer: Dictionary, thickness: int, stroke_col: Color) -> void:
+	if layer.is_empty() or thickness < 1: return
+	var img: Image = layer["image"]
+	var w := img.get_width(); var h := img.get_height()
+	var src: Image = img.duplicate()
+	var r_sq := thickness * thickness
+
+	for y in range(h):
+		for x in range(w):
+			var c := src.get_pixel(x, y)
+			if c.a >= 0.99: continue
+			var max_a := 0.0
+			for dy in range(-thickness, thickness + 1):
+				var ny := y + dy
+				if ny < 0 or ny >= h: continue
+				for dx in range(-thickness, thickness + 1):
+					if dx * dx + dy * dy > r_sq: continue
+					var nx := x + dx
+					if nx < 0 or nx >= w: continue
+					var na := src.get_pixel(nx, ny).a
+					if na > max_a: max_a = na
+					if max_a >= 1.0: break
+				if max_a >= 1.0: break
+			if max_a > 0.01:
+				var outline := Color(stroke_col.r, stroke_col.g, stroke_col.b, stroke_col.a * max_a)
+				img.set_pixel(x, y, outline.blend(c))
+	layer["texture"].update(img)

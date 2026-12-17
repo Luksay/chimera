@@ -86,11 +86,15 @@ func _on_file_action(act: String, path: String) -> void:
 			if not path.ends_with(".png"): path += ".png"
 			layer_mgr.export_to_png(path)
 
-func _on_filter_action(act: String, _params: Dictionary) -> void:
+func _on_filter_action(act: String, params: Dictionary) -> void:
 	var layer := layer_mgr.get_active_layer()
-	if not layer.is_empty() and act == "lab_denoise":
+	if layer.is_empty(): return
+	if act == "lab_denoise":
 		history.record(layer_mgr)
 		filters.denoise_lab_color(layer, 2)
+	elif act == "stroke":
+		history.record(layer_mgr)
+		filters.apply_stroke(layer, params.get("thickness", 4), params.get("color", Color.BLACK))
 
 func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 	var layer := layer_mgr.get_active_layer()

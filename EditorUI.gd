@@ -53,7 +53,7 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	var adj_menu := MenuButton.new(); adj_menu.text = "Коррекция"
 	var ap := adj_menu.get_popup()
 	ap.add_item("Цветовой тон / Насыщенность...", 0); ap.add_item("Яркость / Контраст...", 1)
-	ap.add_item("Уровни (Levels)...", 2); ap.add_separator(); ap.add_item("Убрать цветовой шум (Lab)", 3)
+	ap.add_item("Уровни (Levels)...", 2); ap.add_separator(); ap.add_item("Убрать цветовой шум (Lab)", 3); ap.add_separator(); ap.add_item("Обводка слоя (Stroke)...", 4)
 	ap.id_pressed.connect(_on_adj_menu_id); menu_hbox.add_child(adj_menu)
 
 	var hbox := HBoxContainer.new()
@@ -149,6 +149,20 @@ func _on_adj_menu_id(id: int) -> void:
 		1: _show_sliders_dialog("Яркость / Контраст", "bc", [["Яркость", -0.5, 0.5, 0.0], ["Контраст", 0.2, 2.5, 1.0]])
 		2: _show_sliders_dialog("Уровни", "levels", [["Чёрный", 0.0, 0.9, 0.0], ["Белый", 0.1, 1.0, 1.0], ["Гамма", 0.2, 2.5, 1.0]])
 		3: filter_action.emit("lab_denoise", {})
+		4: _show_stroke_dialog()
+
+func _show_stroke_dialog() -> void:
+	var dlg := AcceptDialog.new(); dlg.title = "Обводка слоя (Stroke)"; dlg.add_cancel_button("Отмена")
+	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(260, 0); dlg.add_child(vb)
+	var sb := SpinBox.new(); sb.min_value = 1; sb.max_value = 60; sb.value = 4; sb.prefix = "Толщина: "; sb.suffix = " px"
+	var cp := ColorPickerButton.new(); cp.custom_minimum_size = Vector2(0, 36); cp.color = Color.BLACK
+	vb.add_child(sb); vb.add_child(cp)
+	dlg.confirmed.connect(func():
+		filter_action.emit("stroke", {"thickness": int(sb.value), "color": cp.color})
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(func(): dlg.queue_free())
+	_root.add_child(dlg); dlg.popup_centered()
 
 func _show_sliders_dialog(title: String, act: String, specs: Array) -> void:
 	filter_preview.emit("start", act, [])
