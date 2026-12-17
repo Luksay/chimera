@@ -1,0 +1,180 @@
+extends Control
+
+var layer_mgr := LayerManager.new()
+var painter := CanvasPainter.new()
+var transformer := TransformTools.new()
+var ui := EditorUI.new()
+var io := ProjectIO.new()
+var filters := ImageFilters.new()
+
+var is_panning := false
+var is_drawing := false
+var last_draw_pos := Vector2i(-1, -1)
+var zoom_level := 1.0
+var _preview_backup: Image = null
+
+func _ready() -> void:
+	for mod in [layer_mgr, painter, transformer, ui, io, filters]:
+		add_child(mod)
+	ui.build(self, layer_mgr, painter, transformer)
+	_connect_signals()
+	_resize_canvas_ui(layer_mgr.canvas_size)
+
+	var bg := Image.create(layer_mgr.canvas_size.x, layer_mgr.canvas_size.y, false, Image.FORMAT_RGBA8)
+	bg.fill(Color.WHITE)
+	layer_mgr.add_layer("Фон", bg)
+	_select_tool(CanvasPainter.Tool.BRUSH)
+
+func _connect_signals() -> void:
+	layer_mgr.layers_changed.connect(_refresh_layers_ui)
+	ui.tool_selected.connect(_select_tool)
+	ui.color_changed.connect(func(c: Color): painter.brush_color = c)
+	ui.brush_size_changed.connect(func(s: int): painter.brush_size = s)
+	ui.layer_selected.connect(func(idx: int): layer_mgr.active_index = layer_mgr.layers.size() - 1 - idx)
+	ui.layer_action.connect(func(act: String):
+		if act == "add": layer_mgr.create_empty_layer()
+		elif act == "dup": layer_mgr.duplicate_active_layer()
+		elif act == "del": layer_mgr.delete_active_layer()
+	)
+	ui.file_action.connect(_on_file_action)
+	ui.filter_action.connect(_on_filter_action)
+	ui.filter_preview.connect(_on_filter_preview)
+
+func _on_file_action(act: String, path: String) -> void:
+	match act:
+		"open_img": _resize_canvas_ui(io.open_image_or_psd(path, layer_mgr))
+		"open_proj": _resize_canvas_ui(io.load_project(path, layer_mgr))
+		"save_proj":
+			if not path.ends_with(".chimera"): path += ".chimera"
+			io.save_project(path, layer_mgr)
+		"export_png":
+			if not path.ends_with(".png"): path += ".png"
+			layer_mgr.export_to_png(path)
+
+func _on_filter_action(act: String, _params: Dictionary) -> void:
+	var layer := layer_mgr.get_active_layer()
+	if not layer.is_empty() and act == "lab_denoise":
+		filters.denoise_lab_color(layer, 2)
+
+func _on_filter_preview(state: String, act: String, vals: Array) -> void:
+	var layer := layer_mgr.get_active_layer()
+	if layer.is_empty(): return
+	var img: Image = layer["image"]
+	match state:
+		"start":
+			_preview_backup = img.duplicate()
+		"update":
+			if _preview_backup == null: return
+			img.copy_from(_preview_backup)
+			match act:
+				"hue_sat": filters.adjust_hue_saturation(layer, vals[0], vals[1])
+				"bc": filters.adjust_brightness_contrast(layer, vals[0], vals[1])
+				"levels": filters.adjust_levels(layer, vals[0], vals[1], vals[2])
+		"commit":
+			_preview_backup = null
+		"cancel":
+			if _preview_backup != null:
+				img.copy_from(_preview_backup)
+				layer["texture"].update(img)
+				_preview_backup = null
+
+func _paste_clipboard() -> void:
+	if DisplayServer.clipboard_has_image():
+		var img := DisplayServer.clipboard_get_image()
+		if img and not img.is_empty():
+			img.convert(Image.FORMAT_RGBA8)
+			layer_mgr.add_layer("Вставка", img)
+			return
+	print("В буфере обмена нет растровой картинки!")
+
+func _resize_canvas_ui(new_size: Vector2i) -> void:
+	ui.canvas_container.size = new_size
+	await get_tree().process_frame
+	ui.canvas_container.position = (ui.canvas_area.size - Vector2(new_size) * zoom_level) / 2.0
+
+func _select_tool(id: CanvasPainter.Tool) -> void:
+	painter.current_tool = id
+	for k in ui.tool_buttons: ui.tool_buttons[k].button_pressed = (k == id)
+
+func _refresh_layers_ui() -> void:
+	ui.layers_list.clear()
+	for i in range(layer_mgr.layers.size() - 1, -1, -1):
+		ui.layers_list.add_item(layer_mgr.layers[i]["name"])
+	if layer_mgr.active_index >= 0:
+		ui.layers_list.select(layer_mgr.layers.size() - 1 - layer_mgr.active_index)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.ctrl_pressed:
+			if event.physical_keycode == KEY_V: _paste_clipboard()
+			elif event.physical_keycode == KEY_J and not transformer.copy_selection_to_new_layer(layer_mgr):
+				layer_mgr.duplicate_active_layer()
+			elif event.physical_keycode == KEY_D:
+				transformer.clear_selection(); ui.overlay_draw.queue_redraw()
+			elif event.physical_keycode == KEY_S:
+				ui._on_file_menu_id(2)
+		elif not event.alt_pressed and not event.shift_pressed:
+			match event.physical_keycode:
+				KEY_V: _select_tool(CanvasPainter.Tool.MOVE)
+				KEY_M: _select_tool(CanvasPainter.Tool.SELECT)
+				KEY_C: _select_tool(CanvasPainter.Tool.CROP)
+				KEY_B: _select_tool(CanvasPainter.Tool.BRUSH)
+				KEY_E: _select_tool(CanvasPainter.Tool.ERASER)
+				KEY_I: _select_tool(CanvasPainter.Tool.EYEDROPPER)
+				KEY_G: _select_tool(CanvasPainter.Tool.FILL)
+				KEY_DELETE: transformer.delete_selection_pixels(layer_mgr.get_active_layer())
+				KEY_ENTER, KEY_KP_ENTER:
+					if painter.current_tool == CanvasPainter.Tool.CROP and transformer.has_selection:
+						_resize_canvas_ui(transformer.apply_crop(layer_mgr)); ui.overlay_draw.queue_redraw()
+				KEY_BRACKETLEFT: ui.size_slider.value = maxi(1, painter.brush_size - 5)
+				KEY_BRACKETRIGHT: ui.size_slider.value = mini(150, painter.brush_size + 5)
+
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_MIDDLE or (event.button_index == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SPACE)):
+			is_panning = event.pressed
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed: _zoom(1.1, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed: _zoom(0.9, event.position)
+		elif event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed and ui.canvas_area.get_global_rect().has_point(event.position):
+				is_drawing = true
+				last_draw_pos = Vector2i(ui.canvas_container.get_local_mouse_position())
+				_handle_pointer(last_draw_pos, true, true)
+			elif not event.pressed and is_drawing:
+				is_drawing = false; transformer.end_move(); transformer.end_rect(); ui.overlay_draw.queue_redraw()
+
+	if event is InputEventMouseMotion:
+		if is_panning: ui.canvas_container.position += event.relative
+		elif is_drawing:
+			var p := Vector2i(ui.canvas_container.get_local_mouse_position())
+			_handle_pointer(p, false, false); last_draw_pos = p
+
+func _zoom(factor: float, g_mouse: Vector2) -> void:
+	if not ui.canvas_area.get_global_rect().has_point(g_mouse): return
+	var old := zoom_level
+	zoom_level = clampf(zoom_level * factor, 0.1, 16.0)
+	ui.canvas_container.scale = Vector2(zoom_level, zoom_level)
+	var local_m := ui.canvas_area.get_local_mouse_position()
+	ui.canvas_container.position = local_m - (local_m - ui.canvas_container.position) * (zoom_level / old)
+
+func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
+	var layer := layer_mgr.get_active_layer()
+	if layer.is_empty(): return
+	var tool := CanvasPainter.Tool.EYEDROPPER if Input.is_key_pressed(KEY_ALT) else painter.current_tool
+	var img: Image = layer["image"]
+	match tool:
+		CanvasPainter.Tool.MOVE:
+			if is_down: transformer.start_move(img, pos)
+			else: transformer.update_move(layer, pos)
+		CanvasPainter.Tool.SELECT, CanvasPainter.Tool.CROP:
+			if is_down: transformer.start_rect(pos)
+			else: transformer.update_rect(pos, layer_mgr.canvas_size)
+			ui.overlay_draw.queue_redraw()
+		CanvasPainter.Tool.EYEDROPPER:
+			var c := layer_mgr.pick_composite_color(pos)
+			painter.brush_color = c; ui.color_btn.color = c
+		CanvasPainter.Tool.BRUSH, CanvasPainter.Tool.ERASER:
+			var c := Color(0, 0, 0, 0) if tool == CanvasPainter.Tool.ERASER else painter.brush_color
+			painter.draw_stroke(img, last_draw_pos, pos, c); layer["texture"].update(img)
+		CanvasPainter.Tool.FILL:
+			if first_click and Rect2i(Vector2i.ZERO, layer_mgr.canvas_size).has_point(pos):
+				painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)

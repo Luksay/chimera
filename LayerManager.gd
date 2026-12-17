@@ -1,0 +1,79 @@
+class_name LayerManager
+extends Node
+
+signal layers_changed
+
+var canvas_size := Vector2i(1280, 720)
+var layers_root: Control
+var layers: Array[Dictionary] = []
+var active_index := -1
+
+
+func create_empty_layer(custom_name: String = "") -> void:
+	var img := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var title := custom_name if custom_name != "" else "Слой %d" % (layers.size() + 1)
+	add_layer(title, img)
+
+
+func add_layer(layer_name: String, img: Image) -> void:
+	if img.get_size() != canvas_size:
+		var full_img := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
+		full_img.fill(Color(0, 0, 0, 0))
+		full_img.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i.ZERO)
+		img = full_img
+
+	var tex := ImageTexture.create_from_image(img)
+	var tex_rect := TextureRect.new()
+	tex_rect.texture = tex
+	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layers_root.add_child(tex_rect)
+
+	layers.append({
+		"name": layer_name,
+		"image": img,
+		"texture": tex,
+		"node": tex_rect
+	})
+	active_index = layers.size() - 1
+	layers_changed.emit()
+
+
+func delete_active_layer() -> void:
+	if layers.size() <= 1 or active_index < 0:
+		return
+	layers[active_index]["node"].queue_free()
+	layers.remove_at(active_index)
+	active_index = clamp(active_index - 1, 0, layers.size() - 1)
+	layers_changed.emit()
+
+
+func duplicate_active_layer() -> void:
+	if active_index < 0 or active_index >= layers.size():
+		return
+	var current := layers[active_index]
+	add_layer(current["name"] + " копия", current["image"].duplicate())
+
+
+func get_active_layer() -> Dictionary:
+	if active_index >= 0 and active_index < layers.size():
+		return layers[active_index]
+	return {}
+
+
+func pick_composite_color(pos: Vector2i) -> Color:
+	var result := Color.WHITE
+	for layer in layers:
+		var img: Image = layer["image"]
+		if pos.x >= 0 and pos.y >= 0 and pos.x < img.get_width() and pos.y < img.get_height():
+			result = result.blend(img.get_pixelv(pos))
+	return result
+
+
+func export_to_png(path: String) -> void:
+	var final_img := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
+	final_img.fill(Color(0, 0, 0, 0))
+	for layer in layers:
+		final_img.blend_rect(layer["image"], Rect2i(Vector2i.ZERO, canvas_size), Vector2i.ZERO)
+	final_img.save_png(path)
+	print("Сохранено: ", ProjectSettings.globalize_path(path))
