@@ -5,6 +5,7 @@ signal tool_selected(tool_id: CanvasPainter.Tool)
 signal color_changed(color: Color)
 signal brush_size_changed(new_size: int)
 signal brush_hardness_changed(val: float)
+signal brush_opacity_changed(val: float)
 signal resize_requested(mode: String, new_size: Vector2i)
 signal layer_selected(ui_index: int)
 signal layer_action(action: String)
@@ -142,6 +143,10 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	var hs := HSlider.new(); hs.min_value = 0.0; hs.max_value = 1.0; hs.step = 0.05; hs.value = 1.0
 	hs.value_changed.connect(func(v: float): hl.text = "Жёсткость: %d%%" % int(round(v * 100)); brush_hardness_changed.emit(v))
 	right_vbox.add_child(hs)
+	var bl := Label.new(); bl.text = "Нажим кисти: 100%"; right_vbox.add_child(bl)
+	var bs := HSlider.new(); bs.min_value = 0.05; bs.max_value = 1.0; bs.step = 0.05; bs.value = 1.0
+	bs.value_changed.connect(func(v: float): bl.text = "Нажим кисти: %d%%" % int(round(v * 100)); brush_opacity_changed.emit(v))
+	right_vbox.add_child(bs)
 
 	var op_box := HBoxContainer.new()
 	right_vbox.add_child(op_box)
@@ -163,6 +168,14 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	layers_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layers_list.item_selected.connect(func(idx: int): layer_selected.emit(idx))
 	right_vbox.add_child(layers_list)
+
+	var order_btns := HBoxContainer.new()
+	right_vbox.add_child(order_btns)
+	for act in [["▲ Вверх", "up"], ["▼ Вниз", "down"], ["Склеить (Ctrl+E)", "merge"]]:
+		var b := Button.new(); b.text = act[0]; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var code: String = act[1]
+		b.pressed.connect(func(): layer_action.emit(code))
+		order_btns.add_child(b)
 
 	var btns := HBoxContainer.new()
 	right_vbox.add_child(btns)
