@@ -162,7 +162,7 @@ func _on_img_menu_id(id: int) -> void:
 	if id < 2:
 		_show_resize_dlg("canvas" if id == 0 else "scale")
 	elif id == 4:
-		_show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб (%)", 10.0, 300.0, 100.0]])
+		_show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб X (%)", 10.0, 300.0, 100.0], ["Масштаб Y (%)", 10.0, 300.0, 100.0]])
 	else:
 		layer_action.emit("flip_h" if id == 2 else "flip_v")
 

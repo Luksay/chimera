@@ -10,9 +10,9 @@ var brush_hardness: float = 1.0
 var clip_rect := Rect2i()
 
 func draw_stroke(img: Image, from: Vector2i, to: Vector2i, col: Color, is_eraser: bool = false) -> void:
-	var r: int = maxi(1, brush_size / 2)
+	var r: int = 0 if brush_size == 1 else maxi(1, brush_size / 2)
 	var dist: float = Vector2(from).distance_to(Vector2(to))
-	var step_size: float = maxf(1.0, float(r) * 0.25) if brush_hardness < 0.95 else 1.0
+	var step_size: float = maxf(1.0, float(r) * 0.25) if (brush_hardness < 0.95 and r > 0) else 1.0
 	var steps: int = maxi(1, int(dist / step_size))
 	for i in range(steps + 1):
 		var t: float = float(i) / float(steps)
@@ -20,7 +20,7 @@ func draw_stroke(img: Image, from: Vector2i, to: Vector2i, col: Color, is_eraser
 		_draw_dab(img, p, r, col, is_eraser)
 
 func _draw_dab(img: Image, center: Vector2i, radius: int, col: Color, is_eraser: bool) -> void:
-	var r_f := float(radius)
+	var r_f := 0.5 if radius == 0 else float(radius)
 	var min_x: int = maxi(0, center.x - radius)
 	var max_x: int = mini(img.get_width() - 1, center.x + radius)
 	var min_y: int = maxi(0, center.y - radius)

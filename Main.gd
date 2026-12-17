@@ -123,7 +123,7 @@ func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 				"bc": filters.adjust_brightness_contrast(layer, vals[0], vals[1])
 				"levels": filters.adjust_levels(layer, vals[0], vals[1], vals[2])
 				"blur": filters.apply_blur(layer, int(vals[0]))
-				"transform": transformer.transform_layer_preview(layer, _preview_backup, vals[0], vals[1])
+				"transform": transformer.transform_layer_preview(layer, _preview_backup, vals[0], vals[1], vals[2])
 		"commit":
 			if _preview_backup != null:
 				var cur: Image = img.duplicate()
@@ -139,8 +139,8 @@ func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 				_preview_backup = null
 
 func _paste_clipboard() -> void:
-	if transformer.internal_clipboard != null and not DisplayServer.clipboard_has_image():
-		layer_mgr.add_layer("Вставка фрагмента", transformer.internal_clipboard.duplicate())
+	if transformer.internal_clipboard != null and not Input.is_key_pressed(KEY_SHIFT):
+		layer_mgr.add_layer("Вставка слоя", transformer.internal_clipboard.duplicate())
 		return
 	if DisplayServer.clipboard_has_image():
 		var img := DisplayServer.clipboard_get_image()
@@ -158,7 +158,7 @@ func _resize_canvas_ui(new_size: Vector2i) -> void:
 func _sync_cursor() -> void:
 	var t := CanvasPainter.Tool.EYEDROPPER if Input.is_key_pressed(KEY_ALT) else painter.current_tool
 	transformer.show_brush_cursor = (t == CanvasPainter.Tool.BRUSH or t == CanvasPainter.Tool.ERASER)
-	transformer.cursor_radius = maxf(1.0, float(painter.brush_size) * 0.5)
+	transformer.cursor_radius = 0.5 if painter.brush_size == 1 else float(painter.brush_size) * 0.5
 	transformer.cursor_hardness = painter.brush_hardness
 	ui.overlay_draw.queue_redraw()
 
@@ -188,8 +188,12 @@ func _input(event: InputEvent) -> void:
 				_resize_canvas_ui(sz); ui.overlay_draw.queue_redraw()
 			elif event.physical_keycode == KEY_Y:
 				_resize_canvas_ui(history.redo(layer_mgr)); ui.overlay_draw.queue_redraw()
+			elif event.physical_keycode == KEY_B:
+				history.record(layer_mgr); layer_mgr.create_empty_layer()
 			elif event.physical_keycode == KEY_C:
-				transformer.copy_selection(layer_mgr.get_active_layer(), false)
+				if not transformer.copy_selection(layer_mgr.get_active_layer(), false):
+					var l := layer_mgr.get_active_layer()
+					if not l.is_empty(): transformer.internal_clipboard = l["image"].duplicate()
 			elif event.physical_keycode == KEY_X:
 				if transformer.has_selection:
 					history.record(layer_mgr)
@@ -211,7 +215,7 @@ func _input(event: InputEvent) -> void:
 			elif event.physical_keycode == KEY_S:
 				ui._on_file_menu_id(2)
 			elif event.physical_keycode == KEY_T:
-				ui._on_adj_menu_id(0) if false else ui._show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб (%)", 10.0, 300.0, 100.0]])
+				ui._on_adj_menu_id(0) if false else ui._show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб X (%)", 10.0, 300.0, 100.0], ["Масштаб Y (%)", 10.0, 300.0, 100.0]])
 		elif not event.alt_pressed and not event.shift_pressed:
 			match event.physical_keycode:
 				KEY_V: _select_tool(CanvasPainter.Tool.MOVE)

@@ -116,14 +116,14 @@ func apply_crop(layer_mgr: LayerManager) -> Vector2i:
 	clear_selection()
 	return new_size
 
-func transform_layer_preview(layer: Dictionary, backup: Image, angle_deg: float, scale_pct: float) -> void:
+func transform_layer_preview(layer: Dictionary, backup: Image, angle_deg: float, scale_x_pct: float, scale_y_pct: float) -> void:
 	if layer.is_empty() or backup == null: return
 	var img: Image = layer["image"]
 	var w := img.get_width(); var h := img.get_height()
-	var sc := maxf(0.05, scale_pct / 100.0)
-	var rad := deg_to_rad(angle_deg)
-	var cos_a := cos(-rad) / sc
-	var sin_a := sin(-rad) / sc
+	var sx_inv := 100.0 / maxf(5.0, scale_x_pct)
+	var sy_inv := 100.0 / maxf(5.0, scale_y_pct)
+	var rad := deg_to_rad(-angle_deg)
+	var c := cos(rad); var s := sin(rad)
 	var cx := w * 0.5; var cy := h * 0.5
 
 	img.fill(Color(0, 0, 0, 0))
@@ -131,8 +131,9 @@ func transform_layer_preview(layer: Dictionary, backup: Image, angle_deg: float,
 		var dy := float(y) - cy
 		for x in range(w):
 			var dx := float(x) - cx
-			var sx := int(round(dx * cos_a - dy * sin_a + cx))
-			var sy := int(round(dx * sin_a + dy * cos_a + cy))
-			if sx >= 0 and sx < w and sy >= 0 and sy < h:
-				img.set_pixel(x, y, backup.get_pixel(sx, sy))
+			var rx := (dx * c - dy * s) * sx_inv + cx
+			var ry := (dx * s + dy * c) * sy_inv + cy
+			var ix := int(round(rx)); var iy := int(round(ry))
+			if ix >= 0 and ix < w and iy >= 0 and iy < h:
+				img.set_pixel(x, y, backup.get_pixel(ix, iy))
 	layer["texture"].update(img)
