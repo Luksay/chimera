@@ -46,7 +46,8 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 
 	var im := MenuButton.new(); im.text = "Изображение"
 	im.get_popup().add_item("Размер холста...", 0); im.get_popup().add_item("Размер изображения...", 1)
-	im.get_popup().id_pressed.connect(func(id: int): _show_resize_dlg("canvas" if id == 0 else "scale"))
+	im.get_popup().add_separator(); im.get_popup().add_item("Отразить слой по горизонтали", 2); im.get_popup().add_item("Отразить слой по вертикали", 3)
+	im.get_popup().id_pressed.connect(func(id: int): if id < 2: _show_resize_dlg("canvas" if id == 0 else "scale") else: layer_action.emit("flip_h" if id == 2 else "flip_v"))
 	menu_hbox.add_child(im)
 
 	var adj_menu := MenuButton.new(); adj_menu.text = "Коррекция"
@@ -65,7 +66,7 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 		["V", "Перемещение (V)", CanvasPainter.Tool.MOVE], ["M", "Выделение (M)", CanvasPainter.Tool.SELECT],
 		["C", "Кадрирование (C -> Enter)", CanvasPainter.Tool.CROP], ["B", "Кисть (B)", CanvasPainter.Tool.BRUSH],
 		["E", "Ластик (E)", CanvasPainter.Tool.ERASER], ["I", "Пипетка (I / Alt)", CanvasPainter.Tool.EYEDROPPER],
-		["G", "Заливка (G)", CanvasPainter.Tool.FILL]
+		["G", "Заливка (G)", CanvasPainter.Tool.FILL], ["T", "Текст (T)", CanvasPainter.Tool.TEXT]
 	]:
 		var b := Button.new(); b.text = item[0]; b.tooltip_text = item[1]; b.toggle_mode = true
 		b.custom_minimum_size = Vector2(40, 40)

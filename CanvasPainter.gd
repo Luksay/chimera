@@ -1,7 +1,7 @@
 class_name CanvasPainter
 extends Node
 
-enum Tool { MOVE, SELECT, CROP, BRUSH, ERASER, EYEDROPPER, FILL }
+enum Tool { MOVE, SELECT, CROP, BRUSH, ERASER, EYEDROPPER, FILL, TEXT }
 
 var current_tool: Tool = Tool.BRUSH
 var brush_color: Color = Color.BLACK

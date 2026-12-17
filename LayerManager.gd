@@ -102,6 +102,13 @@ func merge_down() -> void:
 		bot["texture"].update(bot["image"])
 	delete_active_layer()
 
+func flip_active_layer(horizontal: bool) -> void:
+	var l := get_active_layer()
+	if l.is_empty(): return
+	if horizontal: l["image"].flip_x()
+	else: l["image"].flip_y()
+	l["texture"].update(l["image"])
+
 func toggle_active_visibility() -> void:
 	var l := get_active_layer()
 	if l.is_empty(): return

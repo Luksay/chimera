@@ -7,6 +7,7 @@ var ui := EditorUI.new()
 var io := ProjectIO.new()
 var filters := ImageFilters.new()
 var history := HistoryManager.new()
+var text_tool := TextTool.new()
 
 var is_panning := false
 var is_drawing := false
@@ -15,7 +16,7 @@ var zoom_level := 1.0
 var _preview_backup: Image = null
 
 func _ready() -> void:
-	for mod in [layer_mgr, painter, transformer, ui, io, filters, history]:
+	for mod in [layer_mgr, painter, transformer, ui, io, filters, history, text_tool]:
 		add_child(mod)
 	ui.build(self, layer_mgr, painter, transformer)
 	_connect_signals()
@@ -53,12 +54,18 @@ func _connect_signals() -> void:
 		elif act == "up": layer_mgr.move_active_layer(1)
 		elif act == "down": layer_mgr.move_active_layer(-1)
 		elif act == "merge": layer_mgr.merge_down()
+		elif act == "flip_h": layer_mgr.flip_active_layer(true)
+		elif act == "flip_v": layer_mgr.flip_active_layer(false)
 		elif act == "up": layer_mgr.move_active_layer(1)
 		elif act == "down": layer_mgr.move_active_layer(-1)
 		elif act == "merge": layer_mgr.merge_down()
+		elif act == "flip_h": layer_mgr.flip_active_layer(true)
+		elif act == "flip_v": layer_mgr.flip_active_layer(false)
 		elif act == "up": layer_mgr.move_active_layer(1)
 		elif act == "down": layer_mgr.move_active_layer(-1)
 		elif act == "merge": layer_mgr.merge_down()
+		elif act == "flip_h": layer_mgr.flip_active_layer(true)
+		elif act == "flip_v": layer_mgr.flip_active_layer(false)
 	)
 	ui.layer_opacity_changed.connect(func(v: float):
 		layer_mgr.set_active_opacity(v)
@@ -191,6 +198,7 @@ func _input(event: InputEvent) -> void:
 				KEY_E: _select_tool(CanvasPainter.Tool.ERASER)
 				KEY_I: _select_tool(CanvasPainter.Tool.EYEDROPPER)
 				KEY_G: _select_tool(CanvasPainter.Tool.FILL)
+				KEY_T: _select_tool(CanvasPainter.Tool.TEXT)
 				KEY_DELETE:
 					if transformer.has_selection: history.record(layer_mgr)
 					transformer.delete_selection_pixels(layer_mgr.get_active_layer())
@@ -253,3 +261,17 @@ func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
 			if first_click and Rect2i(Vector2i.ZERO, layer_mgr.canvas_size).has_point(pos):
 				history.record(layer_mgr); painter.clip_rect = transformer.selection_rect if transformer.has_selection else Rect2i()
 				painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)
+
+func _open_text_dialog(pos: Vector2i) -> void:
+	var dlg := AcceptDialog.new(); dlg.title = "Добавить текст"; dlg.add_cancel_button("Отмена")
+	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(300, 140); dlg.add_child(vb)
+	var te := TextEdit.new(); te.placeholder_text = "Введи текст (можно в несколько строк)..."; te.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sb := SpinBox.new(); sb.min_value = 8; sb.max_value = 300; sb.value = 48; sb.prefix = "Размер шрифта: "; sb.suffix = " px"
+	vb.add_child(te); vb.add_child(sb)
+	dlg.confirmed.connect(func():
+		history.record(layer_mgr)
+		text_tool.render_text_to_layer(te.text, int(sb.value), painter.brush_color, pos, layer_mgr)
+		dlg.queue_free()
+	)
+	dlg.canceled.connect(func(): dlg.queue_free())
+	add_child(dlg); dlg.popup_centered()
