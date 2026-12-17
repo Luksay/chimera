@@ -73,6 +73,35 @@ func pick_composite_color(pos: Vector2i) -> Color:
 
 
 
+func move_active_layer(dir: int) -> void:
+	var target := active_index + dir
+	if active_index < 0 or target < 0 or target >= layers.size(): return
+	var item := layers[active_index]
+	layers.remove_at(active_index)
+	layers.insert(target, item)
+	layers_root.move_child(item["node"], target)
+	active_index = target
+	layers_changed.emit()
+
+func merge_down() -> void:
+	if active_index <= 0 or active_index >= layers.size(): return
+	var top := layers[active_index]
+	var bot := layers[active_index - 1]
+	var src: Image = top["image"]
+	var op: float = top.get("opacity", 1.0)
+	if top.get("visible", true) and op > 0.0:
+		if op < 0.999:
+			src = src.duplicate()
+			for y in range(src.get_height()):
+				for x in range(src.get_width()):
+					var c := src.get_pixel(x, y)
+					if c.a > 0.0:
+						c.a *= op
+						src.set_pixel(x, y, c)
+		bot["image"].blend_rect(src, Rect2i(Vector2i.ZERO, canvas_size), Vector2i.ZERO)
+		bot["texture"].update(bot["image"])
+	delete_active_layer()
+
 func toggle_active_visibility() -> void:
 	var l := get_active_layer()
 	if l.is_empty(): return
