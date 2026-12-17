@@ -264,6 +264,10 @@ func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
 			if first_click and Rect2i(Vector2i.ZERO, layer_mgr.canvas_size).has_point(pos):
 				history.record(layer_mgr); painter.clip_rect = transformer.selection_rect if transformer.has_selection else Rect2i()
 				painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)
+		CanvasPainter.Tool.TEXT:
+			if is_down:
+				is_drawing = false
+				_open_text_dialog(pos)
 
 func _open_text_dialog(pos: Vector2i) -> void:
 	var dlg := AcceptDialog.new(); dlg.title = "Добавить текст"; dlg.add_cancel_button("Отмена")
