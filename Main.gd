@@ -160,6 +160,9 @@ func _refresh_layers_ui() -> void:
 		ui.layers_list.select(layer_mgr.layers.size() - 1 - layer_mgr.active_index)
 
 func _input(event: InputEvent) -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	if focus is TextEdit or focus is LineEdit:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed:
 			if event.physical_keycode == KEY_Z:
