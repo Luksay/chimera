@@ -86,6 +86,24 @@ func set_active_opacity(val: float) -> void:
 	l["opacity"] = clampf(val, 0.0, 1.0)
 	l["node"].modulate.a = l["opacity"]
 
+func resize_canvas(new_size: Vector2i) -> Vector2i:
+	if new_size.x < 1 or new_size.y < 1: return canvas_size
+	var off := (new_size - canvas_size) / 2
+	canvas_size = new_size
+	for l in layers:
+		var ni := Image.create(new_size.x, new_size.y, false, Image.FORMAT_RGBA8)
+		ni.fill(Color(0, 0, 0, 0)); ni.blit_rect(l["image"], Rect2i(Vector2i.ZERO, l["image"].get_size()), off)
+		l["image"] = ni; l["texture"] = ImageTexture.create_from_image(ni); l["node"].texture = l["texture"]
+	return canvas_size
+
+func scale_image(new_size: Vector2i) -> Vector2i:
+	if new_size.x < 1 or new_size.y < 1: return canvas_size
+	canvas_size = new_size
+	for l in layers:
+		l["image"].resize(new_size.x, new_size.y, Image.INTERPOLATE_LANCZOS)
+		l["texture"] = ImageTexture.create_from_image(l["image"]); l["node"].texture = l["texture"]
+	return canvas_size
+
 func export_to_png(path: String) -> void:
 	var final_img := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
 	final_img.fill(Color(0, 0, 0, 0))

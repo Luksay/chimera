@@ -31,6 +31,9 @@ func _connect_signals() -> void:
 	ui.tool_selected.connect(_select_tool)
 	ui.color_changed.connect(func(c: Color): painter.brush_color = c)
 	ui.brush_size_changed.connect(func(s: int): painter.brush_size = s)
+	ui.brush_hardness_changed.connect(func(h: float): painter.brush_hardness = h)
+	ui.resize_requested.connect(func(m: String, sz: Vector2i):
+		history.record(layer_mgr); _resize_canvas_ui(layer_mgr.resize_canvas(sz) if m == "canvas" else layer_mgr.scale_image(sz)))
 	ui.layer_selected.connect(func(idx: int):
 		layer_mgr.active_index = layer_mgr.layers.size() - 1 - idx
 		var l := layer_mgr.get_active_layer()
@@ -215,10 +218,9 @@ func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
 			var c := layer_mgr.pick_composite_color(pos)
 			painter.brush_color = c; ui.color_btn.color = c
 		CanvasPainter.Tool.BRUSH, CanvasPainter.Tool.ERASER:
-			var c := Color(0, 0, 0, 0) if tool == CanvasPainter.Tool.ERASER else painter.brush_color
 			if first_click: history.record(layer_mgr)
 			painter.clip_rect = transformer.selection_rect if transformer.has_selection else Rect2i()
-			painter.draw_stroke(img, last_draw_pos, pos, c); layer["texture"].update(img)
+			painter.draw_stroke(img, last_draw_pos, pos, painter.brush_color, tool == CanvasPainter.Tool.ERASER); layer["texture"].update(img)
 		CanvasPainter.Tool.FILL:
 			if first_click and Rect2i(Vector2i.ZERO, layer_mgr.canvas_size).has_point(pos):
 				history.record(layer_mgr); painter.clip_rect = transformer.selection_rect if transformer.has_selection else Rect2i()

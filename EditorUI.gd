@@ -4,6 +4,8 @@ extends Node
 signal tool_selected(tool_id: CanvasPainter.Tool)
 signal color_changed(color: Color)
 signal brush_size_changed(new_size: int)
+signal brush_hardness_changed(val: float)
+signal resize_requested(mode: String, new_size: Vector2i)
 signal layer_selected(ui_index: int)
 signal layer_action(action: String)
 signal layer_opacity_changed(val: float)
@@ -49,6 +51,10 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	fp.id_pressed.connect(_on_file_menu_id)
 	menu_hbox.add_child(file_menu)
 
+	var im := MenuButton.new(); im.text = "Изображение"
+	im.get_popup().add_item("Размер холста...", 0); im.get_popup().add_item("Размер изображения...", 1)
+	im.get_popup().id_pressed.connect(func(id: int): _show_resize_dlg("canvas" if id == 0 else "scale"))
+	menu_hbox.add_child(im)
 	var adj_menu := MenuButton.new()
 	adj_menu.text = "Коррекция"
 	var ap := adj_menu.get_popup()
@@ -132,6 +138,10 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	size_slider.min_value = 1; size_slider.max_value = 150; size_slider.value = painter.brush_size
 	size_slider.value_changed.connect(func(v: float): lbl.text = "Размер: %d px" % int(v); brush_size_changed.emit(int(v)))
 	right_vbox.add_child(size_slider)
+	var hl := Label.new(); hl.text = "Жёсткость: 100%"; right_vbox.add_child(hl)
+	var hs := HSlider.new(); hs.min_value = 0.0; hs.max_value = 1.0; hs.step = 0.05; hs.value = 1.0
+	hs.value_changed.connect(func(v: float): hl.text = "Жёсткость: %d%%" % int(round(v * 100)); brush_hardness_changed.emit(v))
+	right_vbox.add_child(hs)
 
 	var op_box := HBoxContainer.new()
 	right_vbox.add_child(op_box)
@@ -204,6 +214,15 @@ func _show_sliders_dialog(title: String, act: String, specs: Array) -> void:
 	dlg.canceled.connect(func(): filter_preview.emit("cancel", act, []); dlg.queue_free())
 	_root.add_child(dlg)
 	dlg.popup_centered(Vector2i(320, 220))
+
+func _show_resize_dlg(m: String) -> void:
+	var d := AcceptDialog.new(); d.title = "Размер холста" if m == "canvas" else "Масштаб"; d.add_cancel_button("Отмена")
+	var vb := VBoxContainer.new(); d.add_child(vb)
+	var wb := SpinBox.new(); wb.min_value = 16; wb.max_value = 8192; wb.value = canvas_container.size.x; wb.prefix = "W: "
+	var hb := SpinBox.new(); hb.min_value = 16; hb.max_value = 8192; hb.value = canvas_container.size.y; hb.prefix = "H: "
+	vb.add_child(wb); vb.add_child(hb)
+	d.confirmed.connect(func(): resize_requested.emit(m, Vector2i(int(wb.value), int(hb.value))); d.queue_free())
+	d.canceled.connect(func(): d.queue_free()); _root.add_child(d); d.popup_centered()
 
 func _make_checker() -> ImageTexture:
 	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
