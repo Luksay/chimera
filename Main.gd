@@ -6,6 +6,7 @@ var transformer := TransformTools.new()
 var ui := EditorUI.new()
 var io := ProjectIO.new()
 var filters := ImageFilters.new()
+var history := HistoryManager.new()
 
 var is_panning := false
 var is_drawing := false
@@ -14,7 +15,7 @@ var zoom_level := 1.0
 var _preview_backup: Image = null
 
 func _ready() -> void:
-	for mod in [layer_mgr, painter, transformer, ui, io, filters]:
+	for mod in [layer_mgr, painter, transformer, ui, io, filters, history]:
 		add_child(mod)
 	ui.build(self, layer_mgr, painter, transformer)
 	_connect_signals()
@@ -32,6 +33,7 @@ func _connect_signals() -> void:
 	ui.brush_size_changed.connect(func(s: int): painter.brush_size = s)
 	ui.layer_selected.connect(func(idx: int): layer_mgr.active_index = layer_mgr.layers.size() - 1 - idx)
 	ui.layer_action.connect(func(act: String):
+		history.record(layer_mgr)
 		if act == "add": layer_mgr.create_empty_layer()
 		elif act == "dup": layer_mgr.duplicate_active_layer()
 		elif act == "del": layer_mgr.delete_active_layer()
@@ -54,6 +56,7 @@ func _on_file_action(act: String, path: String) -> void:
 func _on_filter_action(act: String, _params: Dictionary) -> void:
 	var layer := layer_mgr.get_active_layer()
 	if not layer.is_empty() and act == "lab_denoise":
+		history.record(layer_mgr)
 		filters.denoise_lab_color(layer, 2)
 
 func _on_filter_preview(state: String, act: String, vals: Array) -> void:
@@ -71,6 +74,12 @@ func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 				"bc": filters.adjust_brightness_contrast(layer, vals[0], vals[1])
 				"levels": filters.adjust_levels(layer, vals[0], vals[1], vals[2])
 		"commit":
+			if _preview_backup != null:
+				var cur: Image = img.duplicate()
+				img.copy_from(_preview_backup)
+				history.record(layer_mgr)
+				img.copy_from(cur)
+				layer["texture"].update(img)
 			_preview_backup = null
 		"cancel":
 			if _preview_backup != null:
@@ -106,8 +115,18 @@ func _refresh_layers_ui() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.ctrl_pressed:
-			if event.physical_keycode == KEY_V: _paste_clipboard()
-			elif event.physical_keycode == KEY_J and not transformer.copy_selection_to_new_layer(layer_mgr):
+			if event.physical_keycode == KEY_Z:
+				var sz := history.redo(layer_mgr) if event.shift_pressed else history.undo(layer_mgr)
+				_resize_canvas_ui(sz); ui.overlay_draw.queue_redraw()
+			elif event.physical_keycode == KEY_Y:
+				_resize_canvas_ui(history.redo(layer_mgr)); ui.overlay_draw.queue_redraw()
+			elif event.physical_keycode == KEY_V:
+				history.record(layer_mgr); _paste_clipboard()
+			elif event.physical_keycode == KEY_J:
+				history.record(layer_mgr)
+				if not transformer.copy_selection_to_new_layer(layer_mgr):
+					layer_mgr.duplicate_active_layer()
+			elif false and not transformer.copy_selection_to_new_layer(layer_mgr):
 				layer_mgr.duplicate_active_layer()
 			elif event.physical_keycode == KEY_D:
 				transformer.clear_selection(); ui.overlay_draw.queue_redraw()
@@ -122,10 +141,12 @@ func _input(event: InputEvent) -> void:
 				KEY_E: _select_tool(CanvasPainter.Tool.ERASER)
 				KEY_I: _select_tool(CanvasPainter.Tool.EYEDROPPER)
 				KEY_G: _select_tool(CanvasPainter.Tool.FILL)
-				KEY_DELETE: transformer.delete_selection_pixels(layer_mgr.get_active_layer())
+				KEY_DELETE:
+					if transformer.has_selection: history.record(layer_mgr)
+					transformer.delete_selection_pixels(layer_mgr.get_active_layer())
 				KEY_ENTER, KEY_KP_ENTER:
 					if painter.current_tool == CanvasPainter.Tool.CROP and transformer.has_selection:
-						_resize_canvas_ui(transformer.apply_crop(layer_mgr)); ui.overlay_draw.queue_redraw()
+						history.record(layer_mgr); _resize_canvas_ui(transformer.apply_crop(layer_mgr)); ui.overlay_draw.queue_redraw()
 				KEY_BRACKETLEFT: ui.size_slider.value = maxi(1, painter.brush_size - 5)
 				KEY_BRACKETRIGHT: ui.size_slider.value = mini(150, painter.brush_size + 5)
 
@@ -163,7 +184,7 @@ func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
 	var img: Image = layer["image"]
 	match tool:
 		CanvasPainter.Tool.MOVE:
-			if is_down: transformer.start_move(img, pos)
+			if is_down: history.record(layer_mgr); transformer.start_move(img, pos)
 			else: transformer.update_move(layer, pos)
 		CanvasPainter.Tool.SELECT, CanvasPainter.Tool.CROP:
 			if is_down: transformer.start_rect(pos)
@@ -174,7 +195,8 @@ func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
 			painter.brush_color = c; ui.color_btn.color = c
 		CanvasPainter.Tool.BRUSH, CanvasPainter.Tool.ERASER:
 			var c := Color(0, 0, 0, 0) if tool == CanvasPainter.Tool.ERASER else painter.brush_color
+			if first_click: history.record(layer_mgr)
 			painter.draw_stroke(img, last_draw_pos, pos, c); layer["texture"].update(img)
 		CanvasPainter.Tool.FILL:
 			if first_click and Rect2i(Vector2i.ZERO, layer_mgr.canvas_size).has_point(pos):
-				painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)
+				history.record(layer_mgr); painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)
