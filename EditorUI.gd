@@ -47,9 +47,7 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	var im := MenuButton.new(); im.text = "Изображение"
 	im.get_popup().add_item("Размер холста...", 0); im.get_popup().add_item("Размер изображения...", 1)
 	im.get_popup().add_separator(); im.get_popup().add_item("Отразить слой по горизонтали", 2); im.get_popup().add_item("Отразить слой по вертикали", 3); im.get_popup().add_separator(); im.get_popup().add_item("Свободная трансформация (Ctrl+T)...", 4)
-	im.get_popup().id_pressed.connect(func(id: int): if id < 2: _show_resize_dlg("canvas" if id == 0 else "scale")
-		elif id == 4: _show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб (%)", 10.0, 300.0, 100.0]])
-		else: layer_action.emit("flip_h" if id == 2 else "flip_v"))
+	im.get_popup().id_pressed.connect(_on_img_menu_id)
 	menu_hbox.add_child(im)
 
 	var adj_menu := MenuButton.new(); adj_menu.text = "Коррекция"
@@ -144,6 +142,14 @@ func _on_file_menu_id(id: int) -> void:
 		2: _pending_file_action = "save_proj"; file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE; file_dialog.add_filter("*.chimera", "Проект Chimera")
 		3: _pending_file_action = "export_png"; file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE; file_dialog.add_filter("*.png", "PNG изображение")
 	file_dialog.popup_centered(Vector2i(700, 500))
+
+func _on_img_menu_id(id: int) -> void:
+	if id < 2:
+		_show_resize_dlg("canvas" if id == 0 else "scale")
+	elif id == 4:
+		_show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб (%)", 10.0, 300.0, 100.0]])
+	else:
+		layer_action.emit("flip_h" if id == 2 else "flip_v")
 
 func _on_adj_menu_id(id: int) -> void:
 	match id:
