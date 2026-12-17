@@ -9,13 +9,21 @@ var _move_start_rect := Rect2i()
 var _bg_without_sel: Image
 var _sel_patch: Image
 var internal_clipboard: Image
+var cursor_pos := Vector2(-9999, -9999)
+var show_brush_cursor := false
+var cursor_radius := 6.0
+var cursor_hardness := 1.0
 
 func draw_overlay(canvas: Control) -> void:
-	if not has_selection or selection_rect.size.x <= 0 or selection_rect.size.y <= 0:
-		return
-	var r := Rect2(selection_rect)
-	canvas.draw_rect(r, Color(0.2, 0.6, 1.0, 0.15), true)
-	canvas.draw_rect(r, Color.WHITE, false, 1.0)
+	if has_selection and selection_rect.size.x > 0 and selection_rect.size.y > 0:
+		var r := Rect2(selection_rect)
+		canvas.draw_rect(r, Color(0.2, 0.6, 1.0, 0.15), true)
+		canvas.draw_rect(r, Color.WHITE, false, 1.0)
+	if show_brush_cursor and cursor_pos.x > -9000:
+		canvas.draw_arc(cursor_pos, cursor_radius, 0.0, TAU, 48, Color(0, 0, 0, 0.75), 1.5, true)
+		canvas.draw_arc(cursor_pos, maxf(0.5, cursor_radius - 1.0), 0.0, TAU, 48, Color(1, 1, 1, 0.85), 1.0, true)
+		if cursor_hardness < 0.98 and cursor_radius > 4.0:
+			canvas.draw_arc(cursor_pos, cursor_radius * cursor_hardness, 0.0, TAU, 36, Color(1, 1, 1, 0.35), 1.0, true)
 
 func start_rect(pos: Vector2i) -> void:
 	is_dragging = true

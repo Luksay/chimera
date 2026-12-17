@@ -30,8 +30,8 @@ func _connect_signals() -> void:
 	layer_mgr.layers_changed.connect(_refresh_layers_ui)
 	ui.tool_selected.connect(_select_tool)
 	ui.color_changed.connect(func(c: Color): painter.brush_color = c)
-	ui.brush_size_changed.connect(func(s: int): painter.brush_size = s)
-	ui.brush_hardness_changed.connect(func(h: float): painter.brush_hardness = h)
+	ui.brush_size_changed.connect(func(s: int): painter.brush_size = s; _sync_cursor())
+	ui.brush_hardness_changed.connect(func(h: float): painter.brush_hardness = h; _sync_cursor())
 	ui.resize_requested.connect(func(m: String, sz: Vector2i):
 		history.record(layer_mgr); _resize_canvas_ui(layer_mgr.resize_canvas(sz) if m == "canvas" else layer_mgr.scale_image(sz)))
 	ui.layer_selected.connect(func(idx: int):
@@ -118,9 +118,17 @@ func _resize_canvas_ui(new_size: Vector2i) -> void:
 	await get_tree().process_frame
 	ui.canvas_container.position = (ui.canvas_area.size - Vector2(new_size) * zoom_level) / 2.0
 
+func _sync_cursor() -> void:
+	var t := CanvasPainter.Tool.EYEDROPPER if Input.is_key_pressed(KEY_ALT) else painter.current_tool
+	transformer.show_brush_cursor = (t == CanvasPainter.Tool.BRUSH or t == CanvasPainter.Tool.ERASER)
+	transformer.cursor_radius = maxf(1.0, float(painter.brush_size) * 0.5)
+	transformer.cursor_hardness = painter.brush_hardness
+	ui.overlay_draw.queue_redraw()
+
 func _select_tool(id: CanvasPainter.Tool) -> void:
 	painter.current_tool = id
 	for k in ui.tool_buttons: ui.tool_buttons[k].button_pressed = (k == id)
+	_sync_cursor()
 
 func _refresh_layers_ui() -> void:
 	ui.layers_list.clear()
@@ -188,9 +196,11 @@ func _input(event: InputEvent) -> void:
 				is_drawing = false; transformer.end_move(); transformer.end_rect(); ui.overlay_draw.queue_redraw()
 
 	if event is InputEventMouseMotion:
+		transformer.cursor_pos = ui.canvas_container.get_local_mouse_position()
+		_sync_cursor()
 		if is_panning: ui.canvas_container.position += event.relative
 		elif is_drawing:
-			var p := Vector2i(ui.canvas_container.get_local_mouse_position())
+			var p := Vector2i(transformer.cursor_pos)
 			_handle_pointer(p, false, false); last_draw_pos = p
 
 func _zoom(factor: float, g_mouse: Vector2) -> void:
