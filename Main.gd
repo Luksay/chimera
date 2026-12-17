@@ -34,6 +34,7 @@ func _connect_signals() -> void:
 	ui.brush_hardness_changed.connect(func(h: float): painter.brush_hardness = h; _sync_cursor())
 	ui.brush_opacity_changed.connect(func(o: float): painter.brush_opacity = o)
 	ui.brush_opacity_changed.connect(func(o: float): painter.brush_opacity = o)
+	ui.brush_opacity_changed.connect(func(o: float): painter.brush_opacity = o)
 	ui.resize_requested.connect(func(m: String, sz: Vector2i):
 		history.record(layer_mgr); _resize_canvas_ui(layer_mgr.resize_canvas(sz) if m == "canvas" else layer_mgr.scale_image(sz)))
 	ui.layer_selected.connect(func(idx: int):
@@ -49,6 +50,9 @@ func _connect_signals() -> void:
 		elif act == "dup": layer_mgr.duplicate_active_layer()
 		elif act == "del": layer_mgr.delete_active_layer()
 		elif act == "vis": layer_mgr.toggle_active_visibility()
+		elif act == "up": layer_mgr.move_active_layer(1)
+		elif act == "down": layer_mgr.move_active_layer(-1)
+		elif act == "merge": layer_mgr.merge_down()
 		elif act == "up": layer_mgr.move_active_layer(1)
 		elif act == "down": layer_mgr.move_active_layer(-1)
 		elif act == "merge": layer_mgr.merge_down()
@@ -168,6 +172,8 @@ func _input(event: InputEvent) -> void:
 				history.record(layer_mgr)
 				if not transformer.copy_selection_to_new_layer(layer_mgr):
 					layer_mgr.duplicate_active_layer()
+			elif event.physical_keycode == KEY_E:
+				history.record(layer_mgr); layer_mgr.merge_down()
 			elif event.physical_keycode == KEY_E:
 				history.record(layer_mgr); layer_mgr.merge_down()
 			elif event.physical_keycode == KEY_E:
