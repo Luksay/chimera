@@ -27,6 +27,7 @@ func add_layer(layer_name: String, img: Image) -> void:
 	var tex_rect := TextureRect.new()
 	tex_rect.texture = tex
 	tex_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tex_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	layers_root.add_child(tex_rect)
 
 	layers.append({
