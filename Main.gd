@@ -171,8 +171,8 @@ func _input(event: InputEvent) -> void:
 				KEY_ENTER, KEY_KP_ENTER:
 					if painter.current_tool == CanvasPainter.Tool.CROP and transformer.has_selection:
 						history.record(layer_mgr); _resize_canvas_ui(transformer.apply_crop(layer_mgr)); ui.overlay_draw.queue_redraw()
-				KEY_BRACKETLEFT: ui.size_slider.value = maxi(1, painter.brush_size - 5)
-				KEY_BRACKETRIGHT: ui.size_slider.value = mini(150, painter.brush_size + 5)
+				KEY_BRACKETLEFT: ui.size_slider.value = maxi(1, int(painter.brush_size * 0.85) - 1)
+				KEY_BRACKETRIGHT: ui.size_slider.value = mini(5000, int(painter.brush_size * 1.15) + 1)
 
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_MIDDLE or (event.button_index == MOUSE_BUTTON_LEFT and Input.is_key_pressed(KEY_SPACE)):

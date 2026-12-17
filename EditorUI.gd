@@ -135,7 +135,7 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	var lbl := Label.new(); lbl.text = "Размер: 12 px"
 	right_vbox.add_child(lbl)
 	size_slider = HSlider.new()
-	size_slider.min_value = 1; size_slider.max_value = 150; size_slider.value = painter.brush_size
+	size_slider.min_value = 1; size_slider.max_value = 5000; size_slider.value = painter.brush_size
 	size_slider.value_changed.connect(func(v: float): lbl.text = "Размер: %d px" % int(v); brush_size_changed.emit(int(v)))
 	right_vbox.add_child(size_slider)
 	var hl := Label.new(); hl.text = "Жёсткость: 100%"; right_vbox.add_child(hl)
