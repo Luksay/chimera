@@ -183,3 +183,19 @@ func export_to_png(path: String) -> void:
 		_composite_layer_onto(final_img, layer)
 	final_img.save_png(path)
 	print("Сохранено: ", ProjectSettings.globalize_path(path))
+
+func get_composite_image() -> Image:
+	var res := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
+	res.fill(Color(0, 0, 0, 0))
+	for l in layers:
+		_composite_layer_onto(res, l)
+	return res
+
+func move_layer_to(from_idx: int, to_idx: int) -> void:
+	if from_idx < 0 or from_idx >= layers.size() or to_idx < 0 or to_idx >= layers.size() or from_idx == to_idx: return
+	var item := layers[from_idx]
+	layers.remove_at(from_idx)
+	layers.insert(to_idx, item)
+	layers_root.move_child(item["node"], to_idx)
+	active_index = to_idx
+	layers_changed.emit()

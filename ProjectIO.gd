@@ -1,48 +1,83 @@
 class_name ProjectIO
 extends Node
 
-const PY_SCRIPT := """import sys, os, json
+const PY_SCRIPT := """import sys, os, json, shutil
 from psd_tools import PSDImage
 
 psd_path, out_dir = sys.argv[1], sys.argv[2]
+if os.path.exists(out_dir):
+	shutil.rmtree(out_dir)
 os.makedirs(out_dir, exist_ok=True)
 psd = PSDImage.open(psd_path)
 layers_info = []
+blend_map = {"multiply": 1, "linear_dodge": 2, "add": 2, "screen": 2, "subtract": 3}
 
-for i, layer in enumerate(psd):
+for i, layer in enumerate(psd.descendants()):
 	if layer.is_group():
 		continue
 	img = layer.composite()
 	if img is None:
 		continue
+	img = img.convert("RGBA")
 	fname = f"layer_{i}.png"
 	img.save(os.path.join(out_dir, fname))
-	layers_info.append({"name": layer.name, "file": fname, "left": layer.left, "top": layer.top})
+	b_str = str(layer.blend_mode).lower().split(".")[-1]
+	layers_info.append({
+		"name": layer.name, "file": fname, "left": layer.left, "top": layer.top,
+		"visible": bool(layer.visible), "opacity": float(layer.opacity) / 255.0,
+		"blend": blend_map.get(b_str, 0)
+	})
 
 with open(os.path.join(out_dir, "info.json"), "w", encoding="utf-8") as f:
 	json.dump({"width": psd.width, "height": psd.height, "layers": layers_info}, f)
+"""
+
+const PY_PACKER := """import sys, os, json
+from PIL import Image
+from psd_tools import PSDImage
+from psd_tools.api.layers import PixelLayer
+from psd_tools.constants import BlendMode
+
+in_dir, out_psd = sys.argv[1], sys.argv[2]
+with open(os.path.join(in_dir, "manifest.json"), "r", encoding="utf-8") as f:
+	meta = json.load(f)
+
+psd = PSDImage.new(mode="RGBA", size=(meta["width"], meta["height"]), depth=8)
+rev_blend = {0: BlendMode.NORMAL, 1: BlendMode.MULTIPLY, 2: BlendMode.LINEAR_DODGE, 3: BlendMode.SUBTRACT}
+
+for item in meta["layers"]:
+	img = Image.open(os.path.join(in_dir, item["file"])).convert("RGBA")
+	layer = PixelLayer.frompil(img, psd, name=item["name"], top=0, left=0)
+	layer.visible = item.get("visible", True)
+	layer.opacity = int(round(item.get("opacity", 1.0) * 255))
+	layer.blend_mode = rev_blend.get(item.get("blend", 0), BlendMode.NORMAL)
+	psd.append(layer)
+
+psd.save(out_psd)
 """
 
 func _ready() -> void:
 	var f := FileAccess.open("user://psd_unpacker.py", FileAccess.WRITE)
 	if f:
 		f.store_string(PY_SCRIPT)
+	var f2 := FileAccess.open("user://psd_packer.py", FileAccess.WRITE)
+	if f2: f2.store_string(PY_PACKER)
 
-func save_project(path: String, layer_mgr: LayerManager) -> void:
-	var writer := ZIPPacker.new()
-	if writer.open(path) != OK: return
+func save_psd(path: String, layer_mgr: LayerManager) -> void:
+	var temp_dir := ProjectSettings.globalize_path("user://psd_export_temp")
+	DirAccess.make_dir_recursive_absolute(temp_dir)
 	var meta := {"width": layer_mgr.canvas_size.x, "height": layer_mgr.canvas_size.y, "layers": []}
 	for i in range(layer_mgr.layers.size()):
 		var l := layer_mgr.layers[i]
 		var fname := "layer_%d.png" % i
-		meta["layers"].append({"name": l["name"], "file": fname})
-		writer.start_file(fname)
-		writer.write_file(l["image"].save_png_to_buffer())
-		writer.close_file()
-	writer.start_file("manifest.json")
-	writer.write_file(JSON.stringify(meta).to_utf8_buffer())
-	writer.close_file()
-	writer.close()
+		l["image"].save_png(temp_dir.path_join(fname))
+		meta["layers"].append({"name": l["name"], "file": fname, "visible": l.get("visible", true), "opacity": l.get("opacity", 1.0), "blend": l.get("blend", 0)})
+	var mf := FileAccess.open(temp_dir.path_join("manifest.json"), FileAccess.WRITE)
+	mf.store_string(JSON.stringify(meta)); mf.close()
+	var script_path := ProjectSettings.globalize_path("user://psd_packer.py")
+	var out := []
+	OS.execute("python3", [script_path, temp_dir, ProjectSettings.globalize_path(path)], out, true)
+	if not out.is_empty() and str(out[0]).strip_edges() != "": print("PSD Export:", out)
 
 func load_project(path: String, layer_mgr: LayerManager) -> Vector2i:
 	var reader := ZIPReader.new()
@@ -91,6 +126,10 @@ func _import_psd(psd_path: String, layer_mgr: LayerManager) -> Vector2i:
 		full.fill(Color(0, 0, 0, 0))
 		full.blit_rect(raw, Rect2i(Vector2i.ZERO, raw.get_size()), Vector2i(item["left"], item["top"]))
 		layer_mgr.add_layer(item["name"], full)
+		layer_mgr.set_active_opacity(item.get("opacity", 1.0))
+		layer_mgr.set_active_blend_mode(int(item.get("blend", 0)))
+		if not item.get("visible", true):
+			layer_mgr.toggle_active_visibility()
 	return layer_mgr.canvas_size
 
 func _clear_layers(layer_mgr: LayerManager) -> void:

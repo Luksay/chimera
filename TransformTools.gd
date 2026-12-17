@@ -13,21 +13,64 @@ var cursor_pos := Vector2(-9999, -9999)
 var show_brush_cursor := false
 var cursor_radius := 6.0
 var cursor_hardness := 1.0
+var line_preview_start := Vector2i(-1, -1)
+var show_line_preview := false
+var sym_x := false
+var sym_y := false
+var tf_active := false
+var tf_layer := {}
+var tf_patch: Image
+var tf_bg: Image
+var tf_orig_size := Vector2.ZERO
+var tf_center := Vector2.ZERO
+var tf_scale := Vector2.ONE
+var tf_angle := 0.0
+var tf_mode := ""
+var tf_drag_p0 := Vector2.ZERO
+var tf_start_center := Vector2.ZERO
+var tf_start_scale := Vector2.ONE
+var tf_start_angle := 0.0
 
 func draw_overlay(canvas: Control) -> void:
+	var sz := canvas.size
+	if sym_x:
+		canvas.draw_dashed_line(Vector2(sz.x * 0.5, 0), Vector2(sz.x * 0.5, sz.y), Color(0.2, 0.85, 1.0, 0.8), 1.5, 6.0)
+	if sym_y:
+		canvas.draw_dashed_line(Vector2(0, sz.y * 0.5), Vector2(sz.x, sz.y * 0.5), Color(0.2, 0.85, 1.0, 0.8), 1.5, 6.0)
 	if has_selection and selection_rect.size.x > 0 and selection_rect.size.y > 0:
 		var r := Rect2(selection_rect)
 		canvas.draw_rect(r, Color(0.2, 0.6, 1.0, 0.15), true)
 		canvas.draw_rect(r, Color.WHITE, false, 1.0)
+	if tf_active:
+		var hs := tf_orig_size * tf_scale * 0.5
+		var pts := [Vector2(-hs.x, -hs.y), Vector2(hs.x, -hs.y), Vector2(hs.x, hs.y), Vector2(-hs.x, hs.y)]
+		var wpts: Array[Vector2] = []
+		for pt in pts: wpts.append(tf_center + pt.rotated(tf_angle))
+		for i in range(4):
+			canvas.draw_line(wpts[i], wpts[(i + 1) % 4], Color(0.2, 0.7, 1.0, 0.95), 1.5, true)
+		var mids := [
+			(wpts[0] + wpts[1]) * 0.5, (wpts[1] + wpts[2]) * 0.5,
+			(wpts[2] + wpts[3]) * 0.5, (wpts[3] + wpts[0]) * 0.5
+		]
+		for h in wpts + mids:
+			canvas.draw_rect(Rect2(h - Vector2(4, 4), Vector2(8, 8)), Color.WHITE, true)
+			canvas.draw_rect(Rect2(h - Vector2(4, 4), Vector2(8, 8)), Color(0.1, 0.5, 0.9), false, 1.5)
+	if show_line_preview and line_preview_start.x >= 0 and cursor_pos.x > -9000:
+		var p0 := Vector2(line_preview_start) + Vector2(0.5, 0.5)
+		var p1 := Vector2(floorf(cursor_pos.x), floorf(cursor_pos.y)) + Vector2(0.5, 0.5)
+		canvas.draw_line(p0, p1, Color(0, 0, 0, 0.75), 2.0, true)
+		canvas.draw_dashed_line(p0, p1, Color(1, 1, 1, 0.95), 1.0, 4.0, true)
 	if show_brush_cursor and cursor_pos.x > -9000:
+		var snap := Vector2(floorf(cursor_pos.x), floorf(cursor_pos.y))
 		if cursor_radius <= 0.6:
-			var px := Vector2(floorf(cursor_pos.x), floorf(cursor_pos.y))
-			canvas.draw_rect(Rect2(px - Vector2(0.15, 0.15), Vector2(1.3, 1.3)), Color(0.2, 0.6, 1.0, 0.9), false, -1.0)
+			canvas.draw_rect(Rect2(snap, Vector2.ONE), Color(0, 0, 0, 0.85), false, -1.0)
+			canvas.draw_rect(Rect2(snap + Vector2(0.15, 0.15), Vector2(0.7, 0.7)), Color(1, 1, 1, 0.9), false, -1.0)
 			return
-		canvas.draw_arc(cursor_pos, cursor_radius, 0.0, TAU, 48, Color(0, 0, 0, 0.75), 1.5, true)
-		canvas.draw_arc(cursor_pos, maxf(0.5, cursor_radius - 1.0), 0.0, TAU, 48, Color(1, 1, 1, 0.85), 1.0, true)
+		var center := snap + Vector2(0.5, 0.5)
+		canvas.draw_arc(center, cursor_radius + 0.5, 0.0, TAU, 64, Color(0, 0, 0, 0.8), 1.5, true)
+		canvas.draw_arc(center, maxf(0.5, cursor_radius - 0.5), 0.0, TAU, 64, Color(1, 1, 1, 0.9), 1.0, true)
 		if cursor_hardness < 0.98 and cursor_radius > 4.0:
-			canvas.draw_arc(cursor_pos, cursor_radius * cursor_hardness, 0.0, TAU, 36, Color(1, 1, 1, 0.35), 1.0, true)
+			canvas.draw_arc(center, cursor_radius * cursor_hardness, 0.0, TAU, 48, Color(1, 1, 1, 0.4), 1.0, true)
 
 func start_rect(pos: Vector2i) -> void:
 	is_dragging = true
@@ -141,3 +184,77 @@ func transform_layer_preview(layer: Dictionary, backup: Image, angle_deg: float,
 			if ix >= 0 and ix < w and iy >= 0 and iy < h:
 				img.set_pixel(x, y, backup.get_pixel(ix, iy))
 	layer["texture"].update(img)
+
+func start_free_transform(layer: Dictionary) -> bool:
+	if layer.is_empty(): return false
+	var img: Image = layer["image"]
+	var rect := selection_rect if has_selection else img.get_used_rect()
+	if rect.size.x < 1 or rect.size.y < 1: return false
+	tf_active = true; tf_layer = layer
+	tf_patch = img.get_region(rect)
+	tf_bg = img.duplicate(); tf_bg.fill_rect(rect, Color(0, 0, 0, 0))
+	tf_orig_size = Vector2(rect.size); tf_center = Vector2(rect.position) + tf_orig_size * 0.5
+	tf_scale = Vector2.ONE; tf_angle = 0.0; tf_mode = ""
+	if has_selection: clear_selection()
+	_render_tf(); return true
+
+func tf_pointer_down(pos: Vector2) -> void:
+	tf_drag_p0 = pos; tf_start_center = tf_center; tf_start_scale = tf_scale; tf_start_angle = tf_angle
+	var hs := tf_orig_size * tf_scale * 0.5
+	var handles := {
+		"tl": Vector2(-hs.x, -hs.y), "tr": Vector2(hs.x, -hs.y), "br": Vector2(hs.x, hs.y), "bl": Vector2(-hs.x, hs.y),
+		"t": Vector2(0, -hs.y), "r": Vector2(hs.x, 0), "b": Vector2(0, hs.y), "l": Vector2(-hs.x, 0)
+	}
+	for k in handles:
+		if pos.distance_to(tf_center + handles[k].rotated(tf_angle)) <= 12.0:
+			tf_mode = k; return
+	var lp := (pos - tf_center).rotated(-tf_angle)
+	tf_mode = "move" if absf(lp.x) <= hs.x and absf(lp.y) <= hs.y else "rot"
+
+func tf_pointer_move(pos: Vector2, keep_aspect: bool) -> void:
+	if tf_mode == "": return
+	if tf_mode == "move": tf_center = tf_start_center + (pos - tf_drag_p0)
+	elif tf_mode == "rot":
+		tf_angle = tf_start_angle + (pos - tf_center).angle() - (tf_drag_p0 - tf_center).angle()
+	else:
+		var lp := (pos - tf_center).rotated(-tf_angle)
+		if "l" in tf_mode or "r" in tf_mode:
+			tf_scale.x = clampf(absf(lp.x) * 2.0 / maxf(1.0, tf_orig_size.x), 0.05, 20.0)
+		if "t" in tf_mode or "b" in tf_mode:
+			tf_scale.y = clampf(absf(lp.y) * 2.0 / maxf(1.0, tf_orig_size.y), 0.05, 20.0)
+		if keep_aspect and tf_mode.length() == 2:
+			var u := maxf(tf_scale.x / maxf(0.01, tf_start_scale.x), tf_scale.y / maxf(0.01, tf_start_scale.y))
+			tf_scale = tf_start_scale * u
+	_render_tf()
+
+func tf_pointer_up() -> void: tf_mode = ""
+
+func commit_free_transform() -> void:
+	tf_active = false; tf_patch = null; tf_bg = null; tf_layer = {}
+
+func cancel_free_transform() -> void:
+	if tf_active and not tf_layer.is_empty() and tf_bg != null:
+		tf_layer["image"].copy_from(tf_bg)
+		tf_layer["image"].blend_rect(tf_patch, Rect2i(Vector2i.ZERO, tf_patch.get_size()), Vector2i(tf_center - tf_orig_size * 0.5))
+		tf_layer["texture"].update(tf_layer["image"])
+	commit_free_transform()
+
+func _render_tf() -> void:
+	if not tf_active or tf_layer.is_empty(): return
+	var img: Image = tf_layer["image"]; img.copy_from(tf_bg)
+	var pw := tf_patch.get_width(); var ph := tf_patch.get_height()
+	var c := cos(-tf_angle); var s := sin(-tf_angle)
+	var rad := (tf_orig_size * tf_scale * 0.5).length() + 2.0
+	var min_x := maxi(0, int(tf_center.x - rad)); var max_x := mini(img.get_width() - 1, int(tf_center.x + rad))
+	var min_y := maxi(0, int(tf_center.y - rad)); var max_y := mini(img.get_height() - 1, int(tf_center.y + rad))
+	for y in range(min_y, max_y + 1):
+		var dy := float(y) - tf_center.y
+		for x in range(min_x, max_x + 1):
+			var dx := float(x) - tf_center.x
+			var sx := (dx * c - dy * s) / maxf(0.01, tf_scale.x) + pw * 0.5
+			var sy := (dx * s + dy * c) / maxf(0.01, tf_scale.y) + ph * 0.5
+			var ix := int(floorf(sx)); var iy := int(floorf(sy))
+			if ix >= 0 and ix < pw and iy >= 0 and iy < ph:
+				var sc := tf_patch.get_pixel(ix, iy)
+				if sc.a > 0.0: img.set_pixel(x, y, img.get_pixel(x, y).blend(sc))
+	tf_layer["texture"].update(img)
