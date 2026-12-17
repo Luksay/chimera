@@ -99,6 +99,9 @@ func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 				_preview_backup = null
 
 func _paste_clipboard() -> void:
+	if transformer.internal_clipboard != null and not DisplayServer.clipboard_has_image():
+		layer_mgr.add_layer("Вставка фрагмента", transformer.internal_clipboard.duplicate())
+		return
 	if DisplayServer.clipboard_has_image():
 		var img := DisplayServer.clipboard_get_image()
 		if img and not img.is_empty():
@@ -134,14 +137,18 @@ func _input(event: InputEvent) -> void:
 				_resize_canvas_ui(sz); ui.overlay_draw.queue_redraw()
 			elif event.physical_keycode == KEY_Y:
 				_resize_canvas_ui(history.redo(layer_mgr)); ui.overlay_draw.queue_redraw()
+			elif event.physical_keycode == KEY_C:
+				transformer.copy_selection(layer_mgr.get_active_layer(), false)
+			elif event.physical_keycode == KEY_X:
+				if transformer.has_selection:
+					history.record(layer_mgr)
+					transformer.copy_selection(layer_mgr.get_active_layer(), true)
 			elif event.physical_keycode == KEY_V:
 				history.record(layer_mgr); _paste_clipboard()
 			elif event.physical_keycode == KEY_J:
 				history.record(layer_mgr)
 				if not transformer.copy_selection_to_new_layer(layer_mgr):
 					layer_mgr.duplicate_active_layer()
-			elif false and not transformer.copy_selection_to_new_layer(layer_mgr):
-				layer_mgr.duplicate_active_layer()
 			elif event.physical_keycode == KEY_D:
 				transformer.clear_selection(); ui.overlay_draw.queue_redraw()
 			elif event.physical_keycode == KEY_S:
@@ -210,7 +217,9 @@ func _handle_pointer(pos: Vector2i, is_down: bool, first_click: bool) -> void:
 		CanvasPainter.Tool.BRUSH, CanvasPainter.Tool.ERASER:
 			var c := Color(0, 0, 0, 0) if tool == CanvasPainter.Tool.ERASER else painter.brush_color
 			if first_click: history.record(layer_mgr)
+			painter.clip_rect = transformer.selection_rect if transformer.has_selection else Rect2i()
 			painter.draw_stroke(img, last_draw_pos, pos, c); layer["texture"].update(img)
 		CanvasPainter.Tool.FILL:
 			if first_click and Rect2i(Vector2i.ZERO, layer_mgr.canvas_size).has_point(pos):
-				history.record(layer_mgr); painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)
+				history.record(layer_mgr); painter.clip_rect = transformer.selection_rect if transformer.has_selection else Rect2i()
+				painter.flood_fill(img, pos, painter.brush_color); layer["texture"].update(img)

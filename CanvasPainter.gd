@@ -6,6 +6,7 @@ enum Tool { MOVE, SELECT, CROP, BRUSH, ERASER, EYEDROPPER, FILL }
 var current_tool: Tool = Tool.BRUSH
 var brush_color: Color = Color.BLACK
 var brush_size: int = 12
+var clip_rect := Rect2i()
 
 
 func draw_stroke(img: Image, from: Vector2i, to: Vector2i, col: Color) -> void:
@@ -29,7 +30,7 @@ func _draw_circle(img: Image, center: Vector2i, radius: int, col: Color) -> void
 		var dy: int = y - center.y
 		for x in range(min_x, max_x + 1):
 			var dx: int = x - center.x
-			if dx * dx + dy * dy <= r_sq:
+			if dx * dx + dy * dy <= r_sq and (clip_rect.size == Vector2i.ZERO or clip_rect.has_point(Vector2i(x, y))):
 				img.set_pixel(x, y, col)
 
 
@@ -50,7 +51,7 @@ func flood_fill(img: Image, start: Vector2i, fill_col: Color) -> void:
 			continue
 		visited[idx] = 1
 
-		if img.get_pixelv(p).is_equal_approx(target_col):
+		if (clip_rect.size == Vector2i.ZERO or clip_rect.has_point(p)) and img.get_pixelv(p).is_equal_approx(target_col):
 			img.set_pixelv(p, fill_col)
 			if p.x > 0: stack.append(Vector2i(p.x - 1, p.y))
 			if p.x < w - 1: stack.append(Vector2i(p.x + 1, p.y))
