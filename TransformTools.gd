@@ -22,7 +22,7 @@ func draw_overlay(canvas: Control) -> void:
 	if show_brush_cursor and cursor_pos.x > -9000:
 		if cursor_radius <= 0.6:
 			var px := Vector2(floorf(cursor_pos.x), floorf(cursor_pos.y))
-			canvas.draw_rect(Rect2(px, Vector2(1, 1)), Color(0, 0, 0, 0.85), false, 1.0)
+			canvas.draw_rect(Rect2(px - Vector2(0.15, 0.15), Vector2(1.3, 1.3)), Color(0.2, 0.6, 1.0, 0.9), false, -1.0)
 			return
 		canvas.draw_arc(cursor_pos, cursor_radius, 0.0, TAU, 48, Color(0, 0, 0, 0.75), 1.5, true)
 		canvas.draw_arc(cursor_pos, maxf(0.5, cursor_radius - 1.0), 0.0, TAU, 48, Color(1, 1, 1, 0.85), 1.0, true)
