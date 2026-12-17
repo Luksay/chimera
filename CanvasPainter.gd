@@ -7,6 +7,7 @@ var current_tool: Tool = Tool.BRUSH
 var brush_color: Color = Color.BLACK
 var brush_size: int = 12
 var brush_hardness: float = 1.0
+var brush_opacity: float = 1.0
 var clip_rect := Rect2i()
 
 func draw_stroke(img: Image, from: Vector2i, to: Vector2i, col: Color, is_eraser: bool = false) -> void:
@@ -42,12 +43,12 @@ func _draw_dab(img: Image, center: Vector2i, radius: int, col: Color, is_eraser:
 				falloff = falloff * falloff * (3.0 - 2.0 * falloff)
 			if is_eraser:
 				var dst := img.get_pixel(x, y)
-				dst.a = maxf(0.0, dst.a - falloff)
+				dst.a = maxf(0.0, dst.a - falloff * brush_opacity)
 				img.set_pixel(x, y, dst)
-			elif brush_hardness >= 0.99 and col.a >= 0.999:
+			elif brush_hardness >= 0.99 and col.a * brush_opacity >= 0.999:
 				img.set_pixel(x, y, col)
 			else:
-				var src := Color(col.r, col.g, col.b, col.a * falloff)
+				var src := Color(col.r, col.g, col.b, col.a * falloff * brush_opacity)
 				img.set_pixel(x, y, img.get_pixel(x, y).blend(src))
 
 func flood_fill(img: Image, start: Vector2i, fill_col: Color) -> void:
