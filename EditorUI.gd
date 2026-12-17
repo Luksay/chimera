@@ -7,6 +7,7 @@ signal brush_size_changed(new_size: int)
 signal brush_hardness_changed(val: float)
 signal brush_opacity_changed(val: float)
 signal resize_requested(mode: String, new_size: Vector2i)
+signal new_doc_requested(new_size: Vector2i, transparent: bool)
 signal layer_selected(ui_index: int)
 signal layer_action(action: String)
 signal layer_opacity_changed(val: float)
@@ -42,7 +43,7 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 
 	var file_menu := MenuButton.new(); file_menu.text = "Файл"
 	var fp := file_menu.get_popup()
-	fp.add_item("Открыть картинку / PSD...", 0); fp.add_item("Открыть проект (.chimera)...", 1)
+	fp.add_item("Создать новый...", 4); fp.add_separator(); fp.add_item("Открыть картинку / PSD...", 0); fp.add_item("Открыть проект (.chimera)...", 1)
 	fp.add_separator(); fp.add_item("Сохранить проект (.chimera)...", 2); fp.add_item("Экспорт в PNG...", 3)
 	fp.id_pressed.connect(_on_file_menu_id); menu_hbox.add_child(file_menu)
 
@@ -65,14 +66,19 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	var tools_panel := PanelContainer.new(); tools_panel.custom_minimum_size = Vector2(56, 0); hbox.add_child(tools_panel)
 	var tools_vbox := VBoxContainer.new(); tools_panel.add_child(tools_vbox)
 	for item in [
-		["V", "Перемещение (V)", CanvasPainter.Tool.MOVE], ["M", "Выделение (M)", CanvasPainter.Tool.SELECT],
-		["C", "Кадрирование (C -> Enter)", CanvasPainter.Tool.CROP], ["B", "Кисть (B)", CanvasPainter.Tool.BRUSH],
-		["E", "Ластик (E)", CanvasPainter.Tool.ERASER], ["I", "Пипетка (I / Alt)", CanvasPainter.Tool.EYEDROPPER],
-		["G", "Заливка (G)", CanvasPainter.Tool.FILL], ["T", "Текст (T)", CanvasPainter.Tool.TEXT]
+		["V", "move", "Перемещение (V)", CanvasPainter.Tool.MOVE], ["M", "select", "Выделение (M)", CanvasPainter.Tool.SELECT],
+		["C", "crop", "Кадрирование (C -> Enter)", CanvasPainter.Tool.CROP], ["B", "brush", "Кисть (B)", CanvasPainter.Tool.BRUSH],
+		["E", "eraser", "Ластик (E)", CanvasPainter.Tool.ERASER], ["I", "eyedropper", "Пипетка (I / Alt)", CanvasPainter.Tool.EYEDROPPER],
+		["G", "fill", "Заливка (G)", CanvasPainter.Tool.FILL], ["T", "text", "Текст (T)", CanvasPainter.Tool.TEXT]
 	]:
-		var b := Button.new(); b.text = item[0]; b.tooltip_text = item[1]; b.toggle_mode = true
-		b.custom_minimum_size = Vector2(40, 40)
-		var id: CanvasPainter.Tool = item[2]
+		var b := Button.new(); b.tooltip_text = item[2]; b.toggle_mode = true
+		b.custom_minimum_size = Vector2(44, 44); b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var icon_path := ProjectSettings.globalize_path("res://icons/" + item[1] + ".png")
+		if FileAccess.file_exists(icon_path):
+			var img := Image.load_from_file(icon_path)
+			if img and not img.is_empty(): b.icon = ImageTexture.create_from_image(img)
+		if b.icon == null: b.text = item[0]
+		var id: CanvasPainter.Tool = item[3]
 		b.pressed.connect(func(): tool_selected.emit(id)); tools_vbox.add_child(b); tool_buttons[id] = b
 
 	color_btn = ColorPickerButton.new(); color_btn.custom_minimum_size = Vector2(40, 40)
@@ -148,6 +154,7 @@ func _on_file_menu_id(id: int) -> void:
 		0: _pending_file_action = "open_img"; file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE; file_dialog.add_filter("*.png, *.jpg, *.jpeg, *.webp, *.psd, *.chimera", "Изображения и проекты")
 		1: _pending_file_action = "open_proj"; file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE; file_dialog.add_filter("*.chimera", "Проект Chimera")
 		2: _pending_file_action = "save_proj"; file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE; file_dialog.add_filter("*.chimera", "Проект Chimera")
+		4: _show_new_doc_dlg(); return
 		3: _pending_file_action = "export_png"; file_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE; file_dialog.add_filter("*.png", "PNG изображение")
 	file_dialog.popup_centered(Vector2i(700, 500))
 
@@ -194,6 +201,16 @@ func _show_sliders_dialog(title: String, act: String, specs: Array) -> void:
 	dlg.confirmed.connect(func(): filter_preview.emit("commit", act, []); dlg.queue_free())
 	dlg.canceled.connect(func(): filter_preview.emit("cancel", act, []); dlg.queue_free())
 	_root.add_child(dlg); dlg.popup_centered(Vector2i(320, 220))
+
+func _show_new_doc_dlg() -> void:
+	var d := AcceptDialog.new(); d.title = "Новый документ"; d.add_cancel_button("Отмена")
+	var vb := VBoxContainer.new(); d.add_child(vb)
+	var wb := SpinBox.new(); wb.min_value = 8; wb.max_value = 8192; wb.value = 64; wb.prefix = "W: "
+	var hb := SpinBox.new(); hb.min_value = 8; hb.max_value = 8192; hb.value = 64; hb.prefix = "H: "
+	var cb := CheckBox.new(); cb.text = "Прозрачный фон"; cb.button_pressed = true
+	vb.add_child(wb); vb.add_child(hb); vb.add_child(cb)
+	d.confirmed.connect(func(): new_doc_requested.emit(Vector2i(int(wb.value), int(hb.value)), cb.button_pressed); d.queue_free())
+	d.canceled.connect(func(): d.queue_free()); _root.add_child(d); d.popup_centered()
 
 func _show_resize_dlg(m: String) -> void:
 	var d := AcceptDialog.new(); d.title = "Размер холста" if m == "canvas" else "Масштаб"; d.add_cancel_button("Отмена")

@@ -36,6 +36,15 @@ func _connect_signals() -> void:
 	ui.brush_opacity_changed.connect(func(o: float): painter.brush_opacity = o)
 	ui.brush_opacity_changed.connect(func(o: float): painter.brush_opacity = o)
 	ui.brush_opacity_changed.connect(func(o: float): painter.brush_opacity = o)
+	ui.new_doc_requested.connect(func(sz: Vector2i, transp: bool):
+		history.record(layer_mgr)
+		for l in layer_mgr.layers: l["node"].queue_free()
+		layer_mgr.layers.clear(); layer_mgr.active_index = -1; layer_mgr.canvas_size = sz
+		var img := Image.create(sz.x, sz.y, false, Image.FORMAT_RGBA8)
+		img.fill(Color(0, 0, 0, 0) if transp else Color.WHITE)
+		layer_mgr.add_layer("Прозрачный фон" if transp else "Фон", img)
+		_resize_canvas_ui(sz)
+	)
 	ui.resize_requested.connect(func(m: String, sz: Vector2i):
 		history.record(layer_mgr); _resize_canvas_ui(layer_mgr.resize_canvas(sz) if m == "canvas" else layer_mgr.scale_image(sz)))
 	ui.layer_selected.connect(func(idx: int):
