@@ -31,12 +31,23 @@ func _connect_signals() -> void:
 	ui.tool_selected.connect(_select_tool)
 	ui.color_changed.connect(func(c: Color): painter.brush_color = c)
 	ui.brush_size_changed.connect(func(s: int): painter.brush_size = s)
-	ui.layer_selected.connect(func(idx: int): layer_mgr.active_index = layer_mgr.layers.size() - 1 - idx)
+	ui.layer_selected.connect(func(idx: int):
+		layer_mgr.active_index = layer_mgr.layers.size() - 1 - idx
+		var l := layer_mgr.get_active_layer()
+		if not l.is_empty():
+			ui.opacity_slider.set_value_no_signal(l.get("opacity", 1.0))
+			ui.opacity_label.text = "Прозр.: %d%%" % int(round(l.get("opacity", 1.0) * 100))
+	)
 	ui.layer_action.connect(func(act: String):
 		history.record(layer_mgr)
 		if act == "add": layer_mgr.create_empty_layer()
 		elif act == "dup": layer_mgr.duplicate_active_layer()
 		elif act == "del": layer_mgr.delete_active_layer()
+		elif act == "vis": layer_mgr.toggle_active_visibility()
+	)
+	ui.layer_opacity_changed.connect(func(v: float):
+		layer_mgr.set_active_opacity(v)
+		_refresh_layers_ui()
 	)
 	ui.file_action.connect(_on_file_action)
 	ui.filter_action.connect(_on_filter_action)
@@ -108,7 +119,10 @@ func _select_tool(id: CanvasPainter.Tool) -> void:
 func _refresh_layers_ui() -> void:
 	ui.layers_list.clear()
 	for i in range(layer_mgr.layers.size() - 1, -1, -1):
-		ui.layers_list.add_item(layer_mgr.layers[i]["name"])
+		var l := layer_mgr.layers[i]
+		var tag := "" if l.get("visible", true) else "[скрыт] "
+		var pct := "" if l.get("opacity", 1.0) >= 0.999 else " (%d%%)" % int(round(l.get("opacity", 1.0) * 100))
+		ui.layers_list.add_item(tag + l["name"] + pct)
 	if layer_mgr.active_index >= 0:
 		ui.layers_list.select(layer_mgr.layers.size() - 1 - layer_mgr.active_index)
 

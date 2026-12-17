@@ -33,7 +33,9 @@ func add_layer(layer_name: String, img: Image) -> void:
 		"name": layer_name,
 		"image": img,
 		"texture": tex,
-		"node": tex_rect
+		"node": tex_rect,
+		"visible": true,
+		"opacity": 1.0
 	})
 	active_index = layers.size() - 1
 	layers_changed.emit()
@@ -70,10 +72,36 @@ func pick_composite_color(pos: Vector2i) -> Color:
 	return result
 
 
+
+func toggle_active_visibility() -> void:
+	var l := get_active_layer()
+	if l.is_empty(): return
+	l["visible"] = not l["visible"]
+	l["node"].visible = l["visible"]
+	layers_changed.emit()
+
+func set_active_opacity(val: float) -> void:
+	var l := get_active_layer()
+	if l.is_empty(): return
+	l["opacity"] = clampf(val, 0.0, 1.0)
+	l["node"].modulate.a = l["opacity"]
+
 func export_to_png(path: String) -> void:
 	var final_img := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
 	final_img.fill(Color(0, 0, 0, 0))
 	for layer in layers:
-		final_img.blend_rect(layer["image"], Rect2i(Vector2i.ZERO, canvas_size), Vector2i.ZERO)
+		if not layer.get("visible", true): continue
+		var op: float = layer.get("opacity", 1.0)
+		if op <= 0.0: continue
+		var src: Image = layer["image"]
+		if op < 0.999:
+			src = src.duplicate()
+			for y in range(src.get_height()):
+				for x in range(src.get_width()):
+					var c := src.get_pixel(x, y)
+					if c.a > 0.0:
+						c.a *= op
+						src.set_pixel(x, y, c)
+		final_img.blend_rect(src, Rect2i(Vector2i.ZERO, canvas_size), Vector2i.ZERO)
 	final_img.save_png(path)
 	print("Сохранено: ", ProjectSettings.globalize_path(path))

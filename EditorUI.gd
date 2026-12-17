@@ -6,6 +6,7 @@ signal color_changed(color: Color)
 signal brush_size_changed(new_size: int)
 signal layer_selected(ui_index: int)
 signal layer_action(action: String)
+signal layer_opacity_changed(val: float)
 signal file_action(action: String, path: String)
 signal filter_action(action: String, params: Dictionary)
 signal filter_preview(state: String, action: String, values: Array)
@@ -16,6 +17,8 @@ var overlay_draw: Control
 var layers_list: ItemList
 var color_btn: ColorPickerButton
 var size_slider: HSlider
+var opacity_slider: HSlider
+var opacity_label: Label
 var file_dialog: FileDialog
 var tool_buttons: Dictionary = {}
 var _pending_file_action := ""
@@ -129,6 +132,22 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	size_slider.min_value = 1; size_slider.max_value = 150; size_slider.value = painter.brush_size
 	size_slider.value_changed.connect(func(v: float): lbl.text = "Размер: %d px" % int(v); brush_size_changed.emit(int(v)))
 	right_vbox.add_child(size_slider)
+
+	var op_box := HBoxContainer.new()
+	right_vbox.add_child(op_box)
+	opacity_label = Label.new(); opacity_label.text = "Прозр.: 100%"
+	op_box.add_child(opacity_label)
+	var eye_btn := Button.new(); eye_btn.text = "👁 Видимость"
+	eye_btn.pressed.connect(func(): layer_action.emit("vis"))
+	op_box.add_child(eye_btn)
+
+	opacity_slider = HSlider.new()
+	opacity_slider.min_value = 0.0; opacity_slider.max_value = 1.0; opacity_slider.step = 0.01; opacity_slider.value = 1.0
+	opacity_slider.value_changed.connect(func(v: float):
+		opacity_label.text = "Прозр.: %d%%" % int(round(v * 100))
+		layer_opacity_changed.emit(v)
+	)
+	right_vbox.add_child(opacity_slider)
 
 	layers_list = ItemList.new()
 	layers_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
