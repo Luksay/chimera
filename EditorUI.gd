@@ -46,8 +46,10 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 
 	var im := MenuButton.new(); im.text = "Изображение"
 	im.get_popup().add_item("Размер холста...", 0); im.get_popup().add_item("Размер изображения...", 1)
-	im.get_popup().add_separator(); im.get_popup().add_item("Отразить слой по горизонтали", 2); im.get_popup().add_item("Отразить слой по вертикали", 3)
-	im.get_popup().id_pressed.connect(func(id: int): if id < 2: _show_resize_dlg("canvas" if id == 0 else "scale") else: layer_action.emit("flip_h" if id == 2 else "flip_v"))
+	im.get_popup().add_separator(); im.get_popup().add_item("Отразить слой по горизонтали", 2); im.get_popup().add_item("Отразить слой по вертикали", 3); im.get_popup().add_separator(); im.get_popup().add_item("Свободная трансформация (Ctrl+T)...", 4)
+	im.get_popup().id_pressed.connect(func(id: int): if id < 2: _show_resize_dlg("canvas" if id == 0 else "scale")
+		elif id == 4: _show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб (%)", 10.0, 300.0, 100.0]])
+		else: layer_action.emit("flip_h" if id == 2 else "flip_v"))
 	menu_hbox.add_child(im)
 
 	var adj_menu := MenuButton.new(); adj_menu.text = "Коррекция"

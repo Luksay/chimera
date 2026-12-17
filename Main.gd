@@ -110,6 +110,7 @@ func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 				"hue_sat": filters.adjust_hue_saturation(layer, vals[0], vals[1])
 				"bc": filters.adjust_brightness_contrast(layer, vals[0], vals[1])
 				"levels": filters.adjust_levels(layer, vals[0], vals[1], vals[2])
+				"transform": transformer.transform_layer_preview(layer, _preview_backup, vals[0], vals[1])
 		"commit":
 			if _preview_backup != null:
 				var cur: Image = img.duplicate()
@@ -196,6 +197,8 @@ func _input(event: InputEvent) -> void:
 				transformer.clear_selection(); ui.overlay_draw.queue_redraw()
 			elif event.physical_keycode == KEY_S:
 				ui._on_file_menu_id(2)
+			elif event.physical_keycode == KEY_T:
+				ui._on_adj_menu_id(0) if false else ui._show_sliders_dialog("Свободная трансформация", "transform", [["Угол (°)", -180.0, 180.0, 0.0], ["Масштаб (%)", 10.0, 300.0, 100.0]])
 		elif not event.alt_pressed and not event.shift_pressed:
 			match event.physical_keycode:
 				KEY_V: _select_tool(CanvasPainter.Tool.MOVE)
@@ -285,4 +288,4 @@ func _open_text_dialog(pos: Vector2i) -> void:
 		dlg.queue_free()
 	)
 	dlg.canceled.connect(func(): dlg.queue_free())
-	add_child(dlg); dlg.popup_centered()
+	add_child(dlg); dlg.popup_centered(); te.grab_focus()

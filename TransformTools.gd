@@ -115,3 +115,24 @@ func apply_crop(layer_mgr: LayerManager) -> Vector2i:
 		layer["node"].texture = tex
 	clear_selection()
 	return new_size
+
+func transform_layer_preview(layer: Dictionary, backup: Image, angle_deg: float, scale_pct: float) -> void:
+	if layer.is_empty() or backup == null: return
+	var img: Image = layer["image"]
+	var w := img.get_width(); var h := img.get_height()
+	var sc := maxf(0.05, scale_pct / 100.0)
+	var rad := deg_to_rad(angle_deg)
+	var cos_a := cos(-rad) / sc
+	var sin_a := sin(-rad) / sc
+	var cx := w * 0.5; var cy := h * 0.5
+
+	img.fill(Color(0, 0, 0, 0))
+	for y in range(h):
+		var dy := float(y) - cy
+		for x in range(w):
+			var dx := float(x) - cx
+			var sx := int(round(dx * cos_a - dy * sin_a + cx))
+			var sy := int(round(dx * sin_a + dy * cos_a + cy))
+			if sx >= 0 and sx < w and sy >= 0 and sy < h:
+				img.set_pixel(x, y, backup.get_pixel(sx, sy))
+	layer["texture"].update(img)
