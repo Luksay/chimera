@@ -35,7 +35,8 @@ func add_layer(layer_name: String, img: Image) -> void:
 		"texture": tex,
 		"node": tex_rect,
 		"visible": true,
-		"opacity": 1.0
+		"opacity": 1.0,
+		"blend": 0
 	})
 	active_index = layers.size() - 1
 	layers_changed.emit()
@@ -109,6 +110,40 @@ func flip_active_layer(horizontal: bool) -> void:
 	else: l["image"].flip_y()
 	l["texture"].update(l["image"])
 
+func set_active_blend_mode(mode_idx: int) -> void:
+	var l := get_active_layer()
+	if l.is_empty(): return
+	l["blend"] = mode_idx
+	var mat := CanvasItemMaterial.new()
+	match mode_idx:
+		0: mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MIX
+		1: mat.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
+		2: mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		3: mat.blend_mode = CanvasItemMaterial.BLEND_MODE_SUB
+	l["node"].material = mat if mode_idx > 0 else null
+	layers_changed.emit()
+
+func _composite_layer_onto(dst: Image, layer: Dictionary) -> void:
+	if not layer.get("visible", true): return
+	var op: float = layer.get("opacity", 1.0)
+	var mode: int = layer.get("blend", 0)
+	if op <= 0.0: return
+	var src: Image = layer["image"]
+	if mode == 0 and op >= 0.999:
+		dst.blend_rect(src, Rect2i(Vector2i.ZERO, canvas_size), Vector2i.ZERO)
+		return
+	for y in range(canvas_size.y):
+		for x in range(canvas_size.x):
+			var sc := src.get_pixel(x, y)
+			var a := sc.a * op
+			if a <= 0.0: continue
+			var dc := dst.get_pixel(x, y)
+			var rgb := Color(sc.r, sc.g, sc.b)
+			if mode == 1: rgb = Color(dc.r * sc.r, dc.g * sc.g, dc.b * sc.b)
+			elif mode == 2: rgb = Color(minf(1.0, dc.r + sc.r), minf(1.0, dc.g + sc.g), minf(1.0, dc.b + sc.b))
+			elif mode == 3: rgb = Color(maxf(0.0, dc.r - sc.r), maxf(0.0, dc.g - sc.g), maxf(0.0, dc.b - sc.b))
+			dst.set_pixel(x, y, dc.blend(Color(rgb.r, rgb.g, rgb.b, a)))
+
 func toggle_active_visibility() -> void:
 	var l := get_active_layer()
 	if l.is_empty(): return
@@ -144,18 +179,6 @@ func export_to_png(path: String) -> void:
 	var final_img := Image.create(canvas_size.x, canvas_size.y, false, Image.FORMAT_RGBA8)
 	final_img.fill(Color(0, 0, 0, 0))
 	for layer in layers:
-		if not layer.get("visible", true): continue
-		var op: float = layer.get("opacity", 1.0)
-		if op <= 0.0: continue
-		var src: Image = layer["image"]
-		if op < 0.999:
-			src = src.duplicate()
-			for y in range(src.get_height()):
-				for x in range(src.get_width()):
-					var c := src.get_pixel(x, y)
-					if c.a > 0.0:
-						c.a *= op
-						src.set_pixel(x, y, c)
-		final_img.blend_rect(src, Rect2i(Vector2i.ZERO, canvas_size), Vector2i.ZERO)
+		_composite_layer_onto(final_img, layer)
 	final_img.save_png(path)
 	print("Сохранено: ", ProjectSettings.globalize_path(path))

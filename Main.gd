@@ -44,6 +44,7 @@ func _connect_signals() -> void:
 		if not l.is_empty():
 			ui.opacity_slider.set_value_no_signal(l.get("opacity", 1.0))
 			ui.opacity_label.text = "Прозр.: %d%%" % int(round(l.get("opacity", 1.0) * 100))
+			ui.blend_opt.select(l.get("blend", 0))
 	)
 	ui.layer_action.connect(func(act: String):
 		history.record(layer_mgr)
@@ -69,7 +70,9 @@ func _connect_signals() -> void:
 	)
 	ui.layer_opacity_changed.connect(func(v: float):
 		layer_mgr.set_active_opacity(v)
-		_refresh_layers_ui()
+		_refresh_layers_ui())
+	ui.layer_blend_changed.connect(func(idx: int):
+		layer_mgr.set_active_blend_mode(idx)
 	)
 	ui.file_action.connect(_on_file_action)
 	ui.filter_action.connect(_on_filter_action)

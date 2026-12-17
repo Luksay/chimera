@@ -10,6 +10,7 @@ signal resize_requested(mode: String, new_size: Vector2i)
 signal layer_selected(ui_index: int)
 signal layer_action(action: String)
 signal layer_opacity_changed(val: float)
+signal layer_blend_changed(mode_idx: int)
 signal file_action(action: String, path: String)
 signal filter_action(action: String, params: Dictionary)
 signal filter_preview(state: String, action: String, values: Array)
@@ -22,6 +23,7 @@ var color_btn: ColorPickerButton
 var size_slider: HSlider
 var opacity_slider: HSlider
 var opacity_label: Label
+var blend_opt: OptionButton
 var file_dialog: FileDialog
 var tool_buttons: Dictionary = {}
 var _pending_file_action := ""
@@ -119,6 +121,12 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	opacity_slider = HSlider.new(); opacity_slider.min_value = 0.0; opacity_slider.max_value = 1.0; opacity_slider.step = 0.01; opacity_slider.value = 1.0
 	opacity_slider.value_changed.connect(func(v: float): opacity_label.text = "Прозр.: %d%%" % int(round(v * 100)); layer_opacity_changed.emit(v))
 	right_vbox.add_child(opacity_slider)
+
+	blend_opt = OptionButton.new()
+	for m in ["Режим: Обычный", "Режим: Умножение (Multiply)", "Режим: Сложение (Add)", "Режим: Вычитание (Sub)"]:
+		blend_opt.add_item(m)
+	blend_opt.item_selected.connect(func(idx: int): layer_blend_changed.emit(idx))
+	right_vbox.add_child(blend_opt)
 
 	layers_list = ItemList.new(); layers_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layers_list.item_selected.connect(func(idx: int): layer_selected.emit(idx)); right_vbox.add_child(layers_list)
