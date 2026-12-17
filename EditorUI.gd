@@ -55,7 +55,7 @@ func build(root: Control, layer_mgr: LayerManager, painter: CanvasPainter, trans
 	var adj_menu := MenuButton.new(); adj_menu.text = "Коррекция"
 	var ap := adj_menu.get_popup()
 	ap.add_item("Цветовой тон / Насыщенность...", 0); ap.add_item("Яркость / Контраст...", 1)
-	ap.add_item("Уровни (Levels)...", 2); ap.add_separator(); ap.add_item("Убрать цветовой шум (Lab)", 3); ap.add_separator(); ap.add_item("Обводка слоя (Stroke)...", 4)
+	ap.add_item("Уровни (Levels)...", 2); ap.add_separator(); ap.add_item("Убрать цветовой шум (Lab)", 3); ap.add_separator(); ap.add_item("Обводка слоя (Stroke)...", 4); ap.add_item("Размытие (Blur)...", 5)
 	ap.id_pressed.connect(_on_adj_menu_id); menu_hbox.add_child(adj_menu)
 
 	var hbox := HBoxContainer.new()
@@ -166,6 +166,7 @@ func _on_adj_menu_id(id: int) -> void:
 		2: _show_sliders_dialog("Уровни", "levels", [["Чёрный", 0.0, 0.9, 0.0], ["Белый", 0.1, 1.0, 1.0], ["Гамма", 0.2, 2.5, 1.0]])
 		3: filter_action.emit("lab_denoise", {})
 		4: _show_stroke_dialog()
+		5: _show_sliders_dialog("Размытие (Blur)", "blur", [["Радиус (px)", 0.0, 40.0, 0.0]])
 
 func _show_stroke_dialog() -> void:
 	var dlg := AcceptDialog.new(); dlg.title = "Обводка слоя (Stroke)"; dlg.add_cancel_button("Отмена")

@@ -113,6 +113,7 @@ func _on_filter_preview(state: String, act: String, vals: Array) -> void:
 				"hue_sat": filters.adjust_hue_saturation(layer, vals[0], vals[1])
 				"bc": filters.adjust_brightness_contrast(layer, vals[0], vals[1])
 				"levels": filters.adjust_levels(layer, vals[0], vals[1], vals[2])
+				"blur": filters.apply_blur(layer, int(vals[0]))
 				"transform": transformer.transform_layer_preview(layer, _preview_backup, vals[0], vals[1])
 		"commit":
 			if _preview_backup != null:

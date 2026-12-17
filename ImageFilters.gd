@@ -126,3 +126,26 @@ func apply_stroke(layer: Dictionary, thickness: int, stroke_col: Color) -> void:
 				var outline := Color(stroke_col.r, stroke_col.g, stroke_col.b, stroke_col.a * max_a)
 				img.set_pixel(x, y, outline.blend(c))
 	layer["texture"].update(img)
+
+# 6. Быстрое размытие по Гауссу (Separable Box/Gaussian Blur)
+func apply_blur(layer: Dictionary, radius: int) -> void:
+	if layer.is_empty() or radius < 1: return
+	var img: Image = layer["image"]
+	var w := img.get_width(); var h := img.get_height()
+	var temp := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var span := float(radius * 2 + 1)
+
+	for y in range(h):
+		for x in range(w):
+			var sum := Color(0, 0, 0, 0)
+			for dx in range(-radius, radius + 1):
+				sum += img.get_pixel(clampi(x + dx, 0, w - 1), y)
+			temp.set_pixel(x, y, sum / span)
+
+	for y in range(h):
+		for x in range(w):
+			var sum := Color(0, 0, 0, 0)
+			for dy in range(-radius, radius + 1):
+				sum += temp.get_pixel(x, clampi(y + dy, 0, h - 1))
+			img.set_pixel(x, y, sum / span)
+	layer["texture"].update(img)
